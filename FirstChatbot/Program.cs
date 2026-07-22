@@ -15,6 +15,15 @@ Console.WriteLine();
 
 var chatHistory = new List<ChatMessage>();
 
+const string systemPrompt = """
+                            You are a helpful assistant.
+                            You must answer in English.
+                            Answers must be in plain text; do not use formatting such as Markdown.
+                            """;
+
+var systemPromptMessage = ChatMessage.CreateSystemMessage(systemPrompt);
+chatHistory.Add(systemPromptMessage);
+
 while (true)
 {
     Console.ForegroundColor = ConsoleColor.Blue;
