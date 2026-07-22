@@ -1,4 +1,5 @@
 ﻿using System.ClientModel;
+using System.Text;
 using FirstChatbot;
 using OpenAI;
 using OpenAI.Chat;
@@ -38,11 +39,24 @@ while (true)
     chatHistory.Add(ChatMessage.CreateUserMessage(userPrompt));
     Console.WriteLine();
 
-    var response = await client.CompleteChatAsync(chatHistory);
+    var stream = client.CompleteChatStreamingAsync(chatHistory);
+    
+    Console.Write("AI: ");
+    
+    var answerStringBuilder = new StringBuilder();
+    
+    await foreach (StreamingChatCompletionUpdate update in stream)
+    {
+        foreach (var content in update.ContentUpdate)
+        {
+            Console.Write(content.Text);
+            answerStringBuilder.Append(content.Text);
+        }
+        
+    }
+    
+    chatHistory.Add(ChatMessage.CreateAssistantMessage(answerStringBuilder.ToString()));
 
-    string aiReply = response.Value.Content[0].Text;
-    chatHistory.Add(ChatMessage.CreateAssistantMessage(aiReply));
-
-    Console.WriteLine($"AI: {aiReply}");
+    Console.WriteLine();
     Console.WriteLine();
 }
