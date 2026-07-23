@@ -12,7 +12,16 @@ public static class Tools
             new AIFunctionFactoryOptions
             {
                 Name = "get_weather",
-                Description = "Get the current weather for a given city.",
+                Description = "Get the current weather for the given city.",
+            });
+        
+        var evaluateWeatherConditions = sp.GetRequiredService<EvaluateWeatherConditions>();
+        yield return AIFunctionFactory.Create(evaluateWeatherConditions.EvaluateConditions,
+            new AIFunctionFactoryOptions
+            {
+                Name = "evaluate_weather_conditions",
+                // it's a key to specify a good description thus AI will decide to invoke it. 
+                Description = "Evaluate the current weather conditions (for example: 'sunny', 'cloudy', 'rainy', 'snowy' etc) and determine whether it's a good time to engage in outdoor activities.",
             });
     }
 }

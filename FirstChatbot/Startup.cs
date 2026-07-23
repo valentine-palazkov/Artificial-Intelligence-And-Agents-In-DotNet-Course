@@ -13,6 +13,7 @@ public static class Startup
     {
         serviceCollection.AddTransient<IWeatherService, WeatherApiService>();
         serviceCollection.AddHttpClient();
+        serviceCollection.AddTransient<EvaluateWeatherConditions>();
 
         serviceCollection.AddScoped<GenericChatBot>();
         serviceCollection.AddSingleton<LmSettings>(_ => LmSettingsExtensions.Load());
