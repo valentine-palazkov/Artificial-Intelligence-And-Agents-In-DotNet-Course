@@ -22,22 +22,27 @@ public static class Startup
                     }).AsIChatClient();
 
             return chatClient.AsBuilder()
+                .ConfigureOptions(o =>
+                {
+                    o.MaxOutputTokens = 2000;
+                    o.Temperature = 0.7f;
+                })
                 .Use(async (messages,
                     options,
                     next,
                     cancellationToken) =>
                 {
-                    Console.WriteLine();
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("Thinking...");
-                    Console.ResetColor();
-
+                    // Console.WriteLine();
+                    // Console.ForegroundColor = ConsoleColor.Green;
+                    // Console.WriteLine("Thinking...");
+                    // Console.ResetColor();
+                    
                     await next(messages, options, cancellationToken);
 
-                    Console.WriteLine();
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine("Done thinking.");
-                    Console.ResetColor();
+                    // Console.WriteLine();
+                    // Console.ForegroundColor = ConsoleColor.Green;
+                    // Console.WriteLine("Done thinking.");
+                    // Console.ResetColor();
                 })
                 .Build();
         });
