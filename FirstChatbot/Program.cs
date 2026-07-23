@@ -1,14 +1,11 @@
-﻿using System.ClientModel;
-using FirstChatbot;
+﻿using FirstChatbot;
 using FirstChatbot.Chatbots;
-using Microsoft.Extensions.AI;
-using OpenAI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
-var lmSettings = LmSettingsExtensions.Load();
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.ConfigureServices();
 
-IChatClient client = new OpenAI.Chat.ChatClient(lmSettings.Model, new ApiKeyCredential(lmSettings.ApiKey), new OpenAIClientOptions
-{
-    Endpoint = lmSettings.Endpoint
-}).AsIChatClient();
-
-await GenericChatBot.Run(client);
+var host = builder.Build();
+var chatClient = host.Services.GetRequiredService<GenericChatBot>();
+await chatClient.Run();

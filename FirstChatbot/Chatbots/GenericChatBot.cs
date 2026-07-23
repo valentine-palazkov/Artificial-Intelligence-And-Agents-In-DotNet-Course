@@ -6,7 +6,14 @@ namespace FirstChatbot.Chatbots;
 
 public class GenericChatBot
 {
-    public static async Task Run(IChatClient client)
+    private readonly IChatClient _client;
+
+    public GenericChatBot(IChatClient client)
+    {
+        _client = client;
+    }
+
+    public async Task Run()
     {
         Console.WriteLine("Enter your prompt or press Enter to exit");
         Console.WriteLine();
@@ -44,7 +51,7 @@ public class GenericChatBot
             chatHistory.Add(new ChatMessage(ChatRole.User, userPrompt));
             Console.WriteLine();
 
-            var stream = client.GetStreamingResponseAsync(chatHistory, chatOptions);
+            var stream = _client.GetStreamingResponseAsync(chatHistory, chatOptions);
     
             Console.Write("AI: ");
     
@@ -52,6 +59,7 @@ public class GenericChatBot
     
             await foreach (var update in stream)
             {
+                // store only text responses filtering out 'thinking' process
                 foreach (var content in update.Contents.Where(x => x is TextContent))
                 {
                     Console.Write(content);
