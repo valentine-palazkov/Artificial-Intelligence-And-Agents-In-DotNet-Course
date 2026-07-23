@@ -2,7 +2,7 @@
 
 public record LmSettings
 {
-    public Uri Endpoint { get; init; }
-    public string Model { get; init; }
-    public string ApiKey { get; init; }
+    public Uri Endpoint { get; init; } = null!;
+    public string Model { get; init; } = null!;
+    public string ApiKey { get; init; } = null!;
 }
