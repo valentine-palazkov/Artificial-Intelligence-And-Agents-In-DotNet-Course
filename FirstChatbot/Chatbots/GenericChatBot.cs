@@ -17,7 +17,7 @@ public class GenericChatBot
         Console.WriteLine("Enter your prompt or press Enter to exit");
         Console.WriteLine();
 
-        var chatHistory = new List<ChatMessage>();
+        var messages = new List<ChatMessage>();
 
         const string systemPrompt = """
                                     You are a helpful assistant.
@@ -26,7 +26,7 @@ public class GenericChatBot
                                     """;
 
         var systemPromptMessage = new ChatMessage(ChatRole.System, systemPrompt);
-        chatHistory.Add(systemPromptMessage);
+        messages.Add(systemPromptMessage);
 
         var chatOptions = new ChatOptions
         {
@@ -47,29 +47,81 @@ public class GenericChatBot
             {
                 break;
             }
-            chatHistory.Add(new ChatMessage(ChatRole.User, userPrompt));
+
+            messages.Add(new ChatMessage(ChatRole.User, userPrompt));
             Console.WriteLine();
 
-            var stream = _client.GetStreamingResponseAsync(chatHistory, chatOptions);
-    
+            var stream = _client.GetStreamingResponseAsync(messages, chatOptions);
+
             Console.Write("AI: ");
-            var updates = new List<ChatResponseUpdate>();
-    
-            await foreach (var update in stream)
+
+            while (true)
             {
-                // show only text responses filtering out 'thinking' process
-                foreach (var content in update.Contents.Where(x => x is TextContent))
+                var updates = new List<ChatResponseUpdate>();
+
+                await foreach (var update in stream)
                 {
-                    Console.Write(content);
+                    updates.Add(update);
+
+                    // show only text responses filtering out 'thinking' process
+                    foreach (var fragment in update.Contents.Where(x => x is TextContent))
+                    {
+                        Console.Write(fragment);
+                    }
                 }
 
-                updates.Add(update);
-            }
-            
-            chatHistory.AddMessages(updates.ToChatResponse());
+                var response = updates.ToChatResponse();
+                messages.AddMessages(response);
 
-            Console.WriteLine();
-            Console.WriteLine();
+                // Approval handling
+                var approvalRequest = updates.SelectMany(x => x.Contents)
+                    .OfType<ToolApprovalRequestContent>()
+                    .FirstOrDefault();
+
+                if (approvalRequest is not null)
+                {
+                    Console.WriteLine();
+                    Console.WriteLine();
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine("The AI requires permission to do something");
+
+                    if (approvalRequest.ToolCall is FunctionCallContent functionCall)
+                    {
+                        Console.WriteLine($"Tool: {ConvertToolName(functionCall.Name)}");
+                        if (functionCall.Arguments is not null)
+                        {
+                            foreach (var argument in functionCall.Arguments)
+                            {
+                                Console.WriteLine($"Argument: {argument.Key} = {argument.Value}");
+                            }
+                        }
+                    }
+
+                    Console.ResetColor();
+                    Console.Write("Do you approve this action? (y/n): ");
+                    var approved = Console.ReadLine()?.Trim().ToLower() == "y";
+                    var approvalResponse = approvalRequest.CreateResponse(approved);
+
+                    messages.Add(new ChatMessage(ChatRole.User, [approvalResponse]));
+
+                    Console.WriteLine();
+                    Console.Write("AI: ");
+                    continue;
+                }
+
+                Console.WriteLine();
+                Console.WriteLine();
+                break;
+            }
         }
+    }
+
+    private static string ConvertToolName(string toolName)
+    {
+        return toolName switch
+        {
+            "SendEmail" => "Send email",
+            _ => toolName
+        };
     }
 }

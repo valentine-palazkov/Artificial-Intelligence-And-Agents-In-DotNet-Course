@@ -23,5 +23,14 @@ public static class Tools
                 // it's a key to specify a good description thus AI will decide to invoke it. 
                 Description = "Evaluate the current weather conditions (for example: 'sunny', 'cloudy', 'rainy', 'snowy' etc) and determine whether it's a good time to engage in outdoor activities.",
             });
+
+        var getEmailService = sp.GetRequiredService<FakeGetEmailService>();
+        
+        yield return AIFunctionFactory.Create(getEmailService.GetEmail);
+        
+        // Approval-required function
+        var sendEmailService = sp.GetRequiredService<FakeSendEmailService>();
+        var sendEmailTool = AIFunctionFactory.Create(sendEmailService.SendEmail);
+        yield return new ApprovalRequiredAIFunction(sendEmailTool);
     }
 }

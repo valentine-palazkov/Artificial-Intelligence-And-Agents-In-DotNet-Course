@@ -14,6 +14,8 @@ public static class Startup
         serviceCollection.AddTransient<IWeatherService, WeatherApiService>();
         serviceCollection.AddHttpClient();
         serviceCollection.AddTransient<EvaluateWeatherConditions>();
+        serviceCollection.AddTransient<FakeGetEmailService>();
+        serviceCollection.AddTransient<FakeSendEmailService>();
 
         serviceCollection.AddScoped<GenericChatBot>();
         serviceCollection.AddSingleton<LmSettings>(_ => LmSettingsExtensions.Load());
