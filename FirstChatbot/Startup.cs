@@ -15,11 +15,31 @@ public static class Startup
         serviceCollection.AddChatClient(sp =>
         {
             var lmSettings = sp.GetRequiredService<LmSettings>();
-            IChatClient client = new OpenAI.Chat.ChatClient(lmSettings.Model, new ApiKeyCredential(lmSettings.ApiKey), new OpenAIClientOptions
-            {
-                Endpoint = lmSettings.Endpoint
-            }).AsIChatClient();
-            return client;
+            var chatClient = new OpenAI.Chat.ChatClient(lmSettings.Model,
+                    new ApiKeyCredential(lmSettings.ApiKey), new OpenAIClientOptions
+                    {
+                        Endpoint = lmSettings.Endpoint
+                    }).AsIChatClient();
+
+            return chatClient.AsBuilder()
+                .Use(async (messages,
+                    options,
+                    next,
+                    cancellationToken) =>
+                {
+                    Console.WriteLine();
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine("Thinking...");
+                    Console.ResetColor();
+
+                    await next(messages, options, cancellationToken);
+
+                    Console.WriteLine();
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine("Done thinking.");
+                    Console.ResetColor();
+                })
+                .Build();
         });
     }
 }
