@@ -1,5 +1,4 @@
-﻿using System.Text;
-using Microsoft.Extensions.AI;
+﻿using Microsoft.Extensions.AI;
 using ChatMessage = Microsoft.Extensions.AI.ChatMessage;
 
 namespace FirstChatbot.Chatbots;
@@ -54,21 +53,20 @@ public class GenericChatBot
             var stream = _client.GetStreamingResponseAsync(chatHistory, chatOptions);
     
             Console.Write("AI: ");
-    
-            var answerStringBuilder = new StringBuilder();
+            var updates = new List<ChatResponseUpdate>();
     
             await foreach (var update in stream)
             {
-                // store only text responses filtering out 'thinking' process
+                // show only text responses filtering out 'thinking' process
                 foreach (var content in update.Contents.Where(x => x is TextContent))
                 {
                     Console.Write(content);
-                    answerStringBuilder.Append(content);
                 }
-        
+
+                updates.Add(update);
             }
-    
-            chatHistory.Add(new ChatMessage(ChatRole.Assistant, answerStringBuilder.ToString()));
+            
+            chatHistory.AddMessages(updates.ToChatResponse());
 
             Console.WriteLine();
             Console.WriteLine();
