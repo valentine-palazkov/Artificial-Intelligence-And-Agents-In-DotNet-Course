@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace BlazorAI.Services
+﻿namespace BlazorAI.Services
 {
     internal class EvaluateWeatherConditions
     {
