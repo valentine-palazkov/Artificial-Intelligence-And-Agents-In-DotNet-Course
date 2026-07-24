@@ -35,7 +35,17 @@ public static class Startup
                     o.Temperature = 0.7f;
                     o.Tools = [.. sp.GetTools()];
                 })
-                .UseFunctionInvocation()
+                .UseFunctionInvocation(null, c =>
+                {
+                    c.IncludeDetailedErrors = true;
+                })
+                .Use(async (messages,
+                    options,
+                    next,
+                    cancellationToken) =>
+                {
+                    await next(messages, options, cancellationToken);
+                })
                 .Build();
         });
     }

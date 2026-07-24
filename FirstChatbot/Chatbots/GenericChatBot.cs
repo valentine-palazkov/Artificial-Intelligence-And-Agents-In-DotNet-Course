@@ -23,6 +23,8 @@ public class GenericChatBot
                                     You are a helpful assistant.
                                     You must answer in English.
                                     Answers must be in plain text; do not use formatting such as Markdown.
+                                    
+                                    If a tool fails, read the exception message to see if you can fix it by making any adjustments. Inform the user of any adjustments you make.
                                     """;
 
         var systemPromptMessage = new ChatMessage(ChatRole.System, systemPrompt);

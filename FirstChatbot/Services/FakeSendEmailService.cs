@@ -13,9 +13,24 @@ public class FakeSendEmailService
         [Description("Recipient email address")]
         string recipient)
     {
+        if (!string.IsNullOrWhiteSpace(subject) && subject.Length > 0)
+        {
+            var firstLetter = subject[0].ToString();
+            if(firstLetter != firstLetter.ToUpper())
+            {
+                // in combination with:
+                // .UseFunctionInvocation(null, c =>
+                // {
+                //     c.IncludeDetailedErrors = true;
+                // })
+                // it will provide exact error to AI thus it has a chance to make a correction
+
+                throw new Exception("Subject must start with an uppercase letter.");
+            }
+        }
         Console.WriteLine("Sending email...");
         Console.WriteLine($"""
-                           To: {recipient})
+                           To: {recipient}
 
                            Subject: {subject}
 
