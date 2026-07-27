@@ -25,6 +25,7 @@ public class RealChatbot : IChatbot
     }
 
     public bool IsProcessing { get; private set; }
+    public ApprovalRequestUi? PendingApproval { get; private set; }
     public event Action? OnChange;
     public void CancelCurrentResponse()
     {
@@ -39,7 +40,7 @@ public class RealChatbot : IChatbot
             return;
         }
         
-        if(IsProcessing)
+        if(IsProcessing || PendingApproval is not null)
         {
             return;
         }
@@ -79,7 +80,43 @@ public class RealChatbot : IChatbot
         
         var response = updates.ToChatResponse();
         _messages.AddMessages(response);
+        
+        var approvalRequest = response.Messages
+            .SelectMany(x => x.Contents)
+            .OfType<ToolApprovalRequestContent>()
+            .FirstOrDefault();
+
+        if (approvalRequest is not null)
+        {
+            if (approvalRequest.ToolCall is FunctionCallContent functionCall)
+            {
+                PendingApproval = new ApprovalRequestUi
+                {
+                    ApprovalRequest = approvalRequest,
+                    ToolName = ConvertToolName(functionCall.Name),
+                    Arguments = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
+                };
+            }
+            
+            // remove the empty bubble from the AI
+            if(string.IsNullOrWhiteSpace(Conversation[^1].Text))
+            {
+                Conversation.RemoveAt(Conversation.Count - 1);
+            }
+            
+            NotifyChange();
+        }
     }
+    
+    private static string ConvertToolName(string toolName)
+    {
+        return toolName switch
+        {
+            "SendEmail" => "Send email",
+            _ => toolName
+        };
+    }
+
 
     private void NotifyChange()
     {
@@ -89,6 +126,32 @@ public class RealChatbot : IChatbot
     public async Task ResolveApprovalAsync(bool approved,
         CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        if (PendingApproval is null || IsProcessing)
+        {
+            return;
+        }
+
+        IsProcessing = true;
+        var approvalResponse = PendingApproval.ApprovalRequest.CreateResponse(approved);
+        _messages.Add(new ChatMessage(ChatRole.User, [approvalResponse]));
+
+        PendingApproval = null;
+        
+        Conversation.Add(new ChatMessageUI
+        {
+            Role = MessageRole.System,
+            Text = approved ? "Action approved by the user" : "Action rejected by the user"
+        });
+        
+        Conversation.Add(new ChatMessageUI
+        {
+            Role = MessageRole.AI,
+            Text = string.Empty
+        });
+        
+        NotifyChange();
+        
+        await SendMessagesToTheAssistantAsync(cancellationToken);
+        IsProcessing = false;
     }
 }

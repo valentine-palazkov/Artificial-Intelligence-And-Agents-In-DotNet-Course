@@ -7,6 +7,7 @@ public class FakeChatbot : IChatbot
     public List<ChatMessageUI> Conversation { get; } = [];
 
     public bool IsProcessing => false;
+    public ApprovalRequestUi? PendingApproval { get; }
 
     public event Action? OnChange;
 

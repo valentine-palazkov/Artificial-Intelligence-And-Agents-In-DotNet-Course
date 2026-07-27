@@ -6,6 +6,7 @@ public interface IChatbot
 {
     List<ChatMessageUI> Conversation { get; }
     bool IsProcessing { get; }
+    ApprovalRequestUi? PendingApproval { get; }
 
     event Action? OnChange;
 
