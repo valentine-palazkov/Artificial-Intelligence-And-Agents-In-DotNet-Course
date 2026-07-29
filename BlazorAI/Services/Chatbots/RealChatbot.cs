@@ -6,13 +6,16 @@ namespace BlazorAI.Services.Chatbots;
 public class RealChatbot : IChatbot
 {
     private readonly IChatClient _chatClient;
+    private readonly ChatOptions _chatOptions;
     private readonly List<ChatMessage> _messages = [];
     public List<ChatMessageUI> Conversation { get; } = [];
+    private readonly Queue<ToolApprovalRequestContent> _pendingApprovals = new();
 
-    public RealChatbot(IChatClient chatClient)
+    public RealChatbot(IChatClient chatClient, ChatOptions chatOptions)
     {
         _chatClient = chatClient;
-        
+        _chatOptions = chatOptions;
+
         const string systemPrompt = """
                                     You are an assistant that answers general questions.
                                     You must answer in English.
@@ -68,7 +71,7 @@ public class RealChatbot : IChatbot
     {
         var updates = new List<ChatResponseUpdate>();
         
-        await foreach(var update in _chatClient.GetStreamingResponseAsync(_messages, cancellationToken: cancellationToken))
+        await foreach(var update in _chatClient.GetStreamingResponseAsync(_messages, _chatOptions, cancellationToken: cancellationToken))
         {
             updates.Add(update);
             foreach (var textContent in update.Contents.OfType<TextContent>())
@@ -81,31 +84,29 @@ public class RealChatbot : IChatbot
         var response = updates.ToChatResponse();
         _messages.AddMessages(response);
         
-        var approvalRequest = response.Messages
+        var approvalRequests = response.Messages
             .SelectMany(x => x.Contents)
             .OfType<ToolApprovalRequestContent>()
-            .FirstOrDefault();
+            .ToList();
 
-        if (approvalRequest is not null)
+        if (approvalRequests.Count == 0)
         {
-            if (approvalRequest.ToolCall is FunctionCallContent functionCall)
-            {
-                PendingApproval = new ApprovalRequestUi
-                {
-                    ApprovalRequest = approvalRequest,
-                    ToolName = ConvertToolName(functionCall.Name),
-                    Arguments = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
-                };
-            }
-            
-            // remove the empty bubble from the AI
-            if(string.IsNullOrWhiteSpace(Conversation[^1].Text))
-            {
-                Conversation.RemoveAt(Conversation.Count - 1);
-            }
-            
-            NotifyChange();
+            return;
         }
+
+        foreach (var approvalRequest in approvalRequests)
+        {
+            _pendingApprovals.Enqueue(approvalRequest);
+        }
+
+        // remove the empty bubble from the AI
+        if (string.IsNullOrWhiteSpace(Conversation[^1].Text))
+        {
+            Conversation.RemoveAt(Conversation.Count - 1);
+        }
+
+        DisplayNextApprovalRequest();
+        NotifyChange();
     }
     
     private static string ConvertToolName(string toolName)
@@ -132,26 +133,56 @@ public class RealChatbot : IChatbot
         }
 
         IsProcessing = true;
-        var approvalResponse = PendingApproval.ApprovalRequest.CreateResponse(approved);
-        _messages.Add(new ChatMessage(ChatRole.User, [approvalResponse]));
+        try
+        {
+            var approvalResponse = PendingApproval.ApprovalRequest.CreateResponse(approved);
+            _messages.Add(new ChatMessage(ChatRole.User, [approvalResponse]));
 
-        PendingApproval = null;
+            PendingApproval = null;
         
-        Conversation.Add(new ChatMessageUI
+            Conversation.Add(new ChatMessageUI
+            {
+                Role = MessageRole.System,
+                Text = approved ? "Action approved by the user" : "Action rejected by the user"
+            });
+        
+            DisplayNextApprovalRequest();
+
+            if (PendingApproval is not null)
+            {
+                NotifyChange();
+                return;
+            }
+        
+            NotifyChange();
+        
+            await SendMessagesToTheAssistantAsync(cancellationToken);
+        }
+        finally
         {
-            Role = MessageRole.System,
-            Text = approved ? "Action approved by the user" : "Action rejected by the user"
-        });
-        
-        Conversation.Add(new ChatMessageUI
+            IsProcessing = false;
+        }
+    }
+
+    private void DisplayNextApprovalRequest()
+    {
+        if (_pendingApprovals.Count == 0)
         {
-            Role = MessageRole.AI,
-            Text = string.Empty
-        });
+            PendingApproval = null;
+            return;
+        }
+
+        var approvalRequest = _pendingApprovals.Dequeue();
         
-        NotifyChange();
-        
-        await SendMessagesToTheAssistantAsync(cancellationToken);
-        IsProcessing = false;
+        if (approvalRequest.ToolCall is FunctionCallContent functionCall)
+        {
+            PendingApproval = new ApprovalRequestUi
+            {
+                ApprovalRequest = approvalRequest,
+                ToolName = ConvertToolName(functionCall.Name),
+                Arguments = functionCall.Arguments?.ToDictionary(x => x.Key, x => x.Value) ?? []
+            };
+        }
+
     }
 }

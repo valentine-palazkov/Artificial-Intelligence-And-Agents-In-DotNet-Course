@@ -33,6 +33,9 @@ public static class Tools
         var sendEmailService = sp.GetRequiredService<FakeSendEmailService>();
         var sendEmailTool = AIFunctionFactory.Create(sendEmailService.SendEmail);
         yield return new ApprovalRequiredAIFunction(sendEmailTool);
+        
+        var peopleService = sp.GetRequiredService<IPeopleService>();
+        yield return AIFunctionFactory.Create(peopleService.GetAll);
     }
 
 }
