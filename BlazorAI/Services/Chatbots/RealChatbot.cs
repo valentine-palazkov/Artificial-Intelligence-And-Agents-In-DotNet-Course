@@ -10,6 +10,7 @@ public class RealChatbot : IChatbot
     private readonly List<ChatMessage> _messages = [];
     public List<ChatMessageUI> Conversation { get; } = [];
     private readonly Queue<ToolApprovalRequestContent> _pendingApprovals = new();
+    private CancellationTokenSource? _cts;
 
     public RealChatbot(IChatClient chatClient, ChatOptions chatOptions)
     {
@@ -32,7 +33,10 @@ public class RealChatbot : IChatbot
     public event Action? OnChange;
     public void CancelCurrentResponse()
     {
-        throw new NotImplementedException();
+        if(IsProcessing && _cts is not null)
+        {
+            _cts.Cancel();
+        }
     }
 
     public async Task SendMessageAsync(string userText,
@@ -49,6 +53,7 @@ public class RealChatbot : IChatbot
         }
 
         IsProcessing = true;
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         try
         {
@@ -59,11 +64,15 @@ public class RealChatbot : IChatbot
 
             NotifyChange();
         
-            await SendMessagesToTheAssistantAsync(cancellationToken);
+            await SendMessagesToTheAssistantAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            HandleOperationCanceled();
         }
         finally
         {
-            IsProcessing = false;
+            HandleFinally();
         }
     }
 
@@ -133,19 +142,20 @@ public class RealChatbot : IChatbot
         }
 
         IsProcessing = true;
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             var approvalResponse = PendingApproval.ApprovalRequest.CreateResponse(approved);
             _messages.Add(new ChatMessage(ChatRole.User, [approvalResponse]));
 
             PendingApproval = null;
-        
+
             Conversation.Add(new ChatMessageUI
             {
                 Role = MessageRole.System,
                 Text = approved ? "Action approved by the user" : "Action rejected by the user"
             });
-        
+
             DisplayNextApprovalRequest();
 
             if (PendingApproval is not null)
@@ -153,15 +163,44 @@ public class RealChatbot : IChatbot
                 NotifyChange();
                 return;
             }
-        
+
             NotifyChange();
-        
-            await SendMessagesToTheAssistantAsync(cancellationToken);
+
+            await SendMessagesToTheAssistantAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            HandleOperationCanceled();
         }
         finally
         {
-            IsProcessing = false;
+            HandleFinally();
         }
+    }
+
+    private void HandleOperationCanceled()
+    {
+        if (!Conversation.Any() || Conversation[^1].Role != MessageRole.AI)
+        {
+            return;
+        }
+
+        if(string.IsNullOrWhiteSpace(Conversation[^1].Text))
+        {
+            Conversation[^1].Text = "[Canceled response]";
+        }
+        else
+        {
+            Conversation[^1].Text += " [canceled]";
+        }
+    }
+
+    private void HandleFinally()
+    {
+        IsProcessing = false;
+        _cts?.Dispose();
+        _cts = null;
+        NotifyChange();
     }
 
     private void DisplayNextApprovalRequest()
