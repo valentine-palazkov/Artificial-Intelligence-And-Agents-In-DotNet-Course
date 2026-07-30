@@ -1,13 +1,12 @@
 ﻿@page "/"
 @implements IDisposable
-@inject IChatbot chatbot
 @inject IJSRuntime JS
 
 <div class="chat-wrapper">
     <h3 class="chat-title">AI Chat</h3>
 
     <div class="chat-messages" @ref="messageContainer">
-        @foreach (var message in chatbot.Conversation)
+        @foreach (var message in Chatbot.Conversation)
         {
             <div class="message @GetCssClass(message.Role)">
                 <div class="message-header">@GetLabel(message.Role)</div>
@@ -30,16 +29,16 @@
             </div>
         }
         
-        @if (chatbot.PendingApproval is not null)
+        @if (Chatbot.PendingApproval is not null)
         {
             <div class="approval-tool">
                 <h4>The AI wants to execute a sensitive action</h4>
-                <p><strong>Tool:</strong> @chatbot.PendingApproval.ToolName</p>
+                <p><strong>Tool:</strong> @Chatbot.PendingApproval.ToolName</p>
                 
-                @if(chatbot.PendingApproval.Arguments.Any())
+                @if(Chatbot.PendingApproval.Arguments.Any())
                 {
                     <ul>
-                        @foreach (var argument in chatbot.PendingApproval.Arguments)
+                        @foreach (var argument in Chatbot.PendingApproval.Arguments)
                         {
                             <li><strong>@argument.Key:</strong> @argument.Value</li>
                         }
@@ -49,13 +48,13 @@
                 <div class="approval-actions">
                     <button class="btn btn-success"
                             @onclick="Approve"
-                            disabled="@chatbot.IsProcessing">
+                            disabled="@Chatbot.IsProcessing">
                         Approve
                     </button>
                     
                     <button class="btn btn-danger"
                             @onclick="Reject"
-                            disabled="@chatbot.IsProcessing">
+                            disabled="@Chatbot.IsProcessing">
                         Reject
                     </button>
                 </div>
@@ -80,7 +79,7 @@
             <button type="button"
                     class="btn btn-outline-secondary"
                     @onclick="Cancel"
-                    disabled="@(!chatbot.IsProcessing)">
+                    disabled="@(!Chatbot.IsProcessing)">
                 Cancel
             </button>
         </div>
@@ -88,18 +87,21 @@
 </div>
 
 @code {
+    [Inject(Key = "chat")]
+    public required IChatbot Chatbot { get; set; }
+
     private readonly ChatInputModel inputModel = new();
     private ElementReference messageContainer;
     private bool needsScroll;
 
     private bool DisableSend =>
-        chatbot.IsProcessing ||
-        chatbot.PendingApproval is not null ||
+        Chatbot.IsProcessing ||
+        Chatbot.PendingApproval is not null ||
         string.IsNullOrWhiteSpace(inputModel.Text);
 
     protected override void OnInitialized()
     {
-        chatbot.OnChange += HandleChatChanged;
+        Chatbot.OnChange += HandleChatChanged;
     }
 
     private async Task Send()
@@ -114,12 +116,12 @@
         inputModel.Text = string.Empty;
         needsScroll = true;
 
-        await chatbot.SendMessageAsync(text);
+        await Chatbot.SendMessageAsync(text);
     }
    
     private Task Cancel()
     {
-        chatbot.CancelCurrentResponse();
+        Chatbot.CancelCurrentResponse();
         return Task.CompletedTask;
     }
 
@@ -156,7 +158,7 @@
 
     public void Dispose()
     {
-        chatbot.OnChange -= HandleChatChanged;
+        Chatbot.OnChange -= HandleChatChanged;
     }
 
     private class ChatInputModel
@@ -167,12 +169,12 @@
     private async Task Approve()
     {
         needsScroll = true;
-        await chatbot.ResolveApprovalAsync(true);
+        await Chatbot.ResolveApprovalAsync(true);
     }
 
     private async Task Reject()
     {
         needsScroll = true;
-        await chatbot.ResolveApprovalAsync(false);
+        await Chatbot.ResolveApprovalAsync(false);
     }
 }

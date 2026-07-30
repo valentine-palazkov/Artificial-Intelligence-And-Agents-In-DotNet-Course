@@ -4,7 +4,9 @@ using BlazorAI.Components;
 using BlazorAI.Data;
 using BlazorAI.Services;
 using BlazorAI.Services.Chatbots;
+using BlazorAI.Services.RAG;
 using ChatbotSimple.Services;
+using CommunityToolkit.VectorData.InMemory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -25,7 +27,27 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<IPeopleService, PeopleService>();
 
-builder.Services.AddScoped<IChatbot, RealChatbot>();
+builder.Services.AddKeyedScoped<IChatbot, RealChatbot>("chat");
+
+builder.Services.AddKeyedScoped<IChatbot, ChatbotRag>("chat-rag");
+builder.Services.AddSingleton<DocumentsFromMemoryService>();
+builder.Services.AddSingleton<IRagService, FakeRagService>();
+builder.Services.AddSingleton<InMemoryVectorStore>();
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
+{
+    var lmSettings = sp.GetRequiredService<IOptions<LmSettings>>().Value;
+
+    var embeddingClient = new OpenAI.Embeddings.EmbeddingClient(
+        lmSettings.EmbeddingModel,
+        new ApiKeyCredential(lmSettings.ApiKey),
+        new OpenAIClientOptions
+        {
+            Endpoint = lmSettings.Endpoint
+        });
+
+    return embeddingClient.AsIEmbeddingGenerator();
+});
+
 builder.Services.AddHttpClient();
 
 builder.Services.AddTransient<FakeGetEmailService>();
