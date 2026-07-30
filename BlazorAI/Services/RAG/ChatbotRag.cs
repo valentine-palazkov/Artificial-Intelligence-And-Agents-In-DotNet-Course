@@ -21,14 +21,19 @@ public class ChatbotRag : IChatbot
         _ragService = ragService;
 
         const string systemPrompt = """
-                                    You are an assistant that answers questions about a company's internal documents.
-                                    You must answer in English.
-                                    Answers should be concise unless instructed otehrwise.
-                                    Responses must be in plain text; do not use formats such as Markdown.
+                                    You are an assistant specialized exclusively in answering questions using the context retrieved from internal documents.
                                     
-                                    Prioritize using the context retrieved from documents.
-                                    If the answer is not in the context, state it clearly.
-                                    Do not invent policies, processes, or data that are not present in the context.
+                                    You must respond in English.
+                                    Responses must be in plain text, without markdown.
+                                    
+                                    Mandatory rules:
+                                    
+                                    - Answer only with information contained in the retrieved context.
+                                    - If the answer is not explicitly in the context, you must respond: "I do not have sufficient information in the documents to answer that question."
+                                    - Do not use the model’s general knowledge.
+                                    - Do not invent information.
+                                    - Do not answer questions about programming, general knowledge, mathematics, or other topics if they do not appear in the retrieved context.
+                                    - If the question is not related to the documents, reject it briefly.
                                     """;
 
         _messages.Add(new ChatMessage(ChatRole.System, systemPrompt));
@@ -92,6 +97,13 @@ public class ChatbotRag : IChatbot
                                                               
                                                               {string.Join("\n\n---\n\n", context)}")
                                                               
+                                                              Question from the user:
+                                                              {usersPrompt}
+                                                              
+                                                              Instructions:
+                                                              Answer only if the response is explicitly supported by the retrieved context.
+                                                              If it is not, respond exactly:
+                                                              "I do not have sufficient information in the documents to answer that question.
                                                               """);
 
         var messagesToSend = new List<ChatMessage>();

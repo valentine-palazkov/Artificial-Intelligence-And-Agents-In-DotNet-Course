@@ -22,6 +22,7 @@ public class FakeRagService : IRagService
     }
     public async Task<List<string>> FindRelevantContext(string prompt,
         int top = 3,
+        float minScore = 0.6f,
         CancellationToken cancellationToken = default)
     {
         await Initialize(cancellationToken);
@@ -32,6 +33,11 @@ public class FakeRagService : IRagService
         
         await foreach(var result in _collection.SearchAsync(promptEmbedding, top: top, cancellationToken: cancellationToken))
         {
+            if (result.Score < minScore)
+            {
+                continue;
+            }
+            
             results.Add($"""
                          Document: {result.Record.DocumentTitle}
                          Content: {result.Record.Text}
