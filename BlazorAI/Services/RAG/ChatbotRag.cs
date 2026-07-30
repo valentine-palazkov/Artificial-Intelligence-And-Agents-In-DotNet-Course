@@ -90,7 +90,14 @@ public class ChatbotRag : IChatbot
 
     private async Task SendMessagesToTheAssistantAsync(string usersPrompt, CancellationToken cancellationToken)
     {
-        var context = await _ragService.FindRelevantContext(usersPrompt, top: 3, cancellationToken: cancellationToken);
+        var context = await _ragService.FindRelevantContext(usersPrompt, top: 3, minScore: 0.6f, cancellationToken: cancellationToken);
+
+        if (!context.Any())
+        {
+            Conversation[^1].Text = "I do not have sufficient information in the documents to answer that question.";
+            NotifyChange();
+            return;
+        }
 
         var messageContext = new ChatMessage(ChatRole.System, $"""
                                                               Context recovered from the documents:
