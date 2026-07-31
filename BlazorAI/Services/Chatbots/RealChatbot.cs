@@ -17,11 +17,18 @@ public class RealChatbot : IChatbot
         _chatClient = chatClient;
         _chatOptions = chatOptions;
 
+        // const string systemPrompt = """
+        //                             You are an assistant that answers general questions.
+        //                             You must answer in English.
+        //                             Responses should be concise unless instructed otherwise.
+        //                             Responses must be in plain text; do not use formats such as Markdown.
+        //                             If a tool fails, read the exception message to see if you can fix it by making any adjustments. Inform the user of any adjustments you make.
+        //                             """;
+        
         const string systemPrompt = """
                                     You are an assistant that answers general questions.
                                     You must answer in English.
                                     Responses should be concise unless instructed otherwise.
-                                    Responses must be in plain text; do not use formats such as Markdown.
                                     If a tool fails, read the exception message to see if you can fix it by making any adjustments. Inform the user of any adjustments you make.
                                     """;
         

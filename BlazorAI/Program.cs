@@ -49,6 +49,7 @@ builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp 
 });
 
 builder.Services.AddHttpClient();
+builder.Services.AddSingleton<MarkdownService>();
 
 builder.Services.AddTransient<FakeGetEmailService>();
 builder.Services.AddTransient<EvaluateWeatherConditions>();

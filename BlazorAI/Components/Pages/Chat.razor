@@ -23,7 +23,7 @@
                     }
                     else
                     {
-                        @message.Text
+                        @MarkdownService.ToHtml(message.Text)
                     }
                 </div>
             </div>
@@ -87,6 +87,8 @@
 </div>
 
 @code {
+    [Inject]
+    public required MarkdownService MarkdownService { get; set; }
     [Inject(Key = "chat")]
     public required IChatbot Chatbot { get; set; }
 
