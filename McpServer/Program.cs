@@ -1,13 +1,16 @@
 using McpServer.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+
 builder.Services.AddMcpServer()
     .WithHttpTransport(options =>
     {
         options.Stateless = true;
     })
     .WithToolsFromAssembly()
-    .WithPromptsFromAssembly();
+    .WithPromptsFromAssembly()
+    .WithResourcesFromAssembly();
 
 builder.Services.AddCors(options =>
 {
@@ -26,5 +29,7 @@ var app = builder.Build();
 app.UseCors();
 
 app.MapMcp("/mcp");
+
+app.MapControllers();
 
 app.Run();

@@ -15,7 +15,7 @@ public class PeoplePrompts
                           """);
 
     [McpServerPrompt, Description("Prompt to retrieve a person by id.")]
-    public static ChatMessage GetById([Description("Id of the person to retrieve.")] int id = 0)
+    public static ChatMessage GetById([Description("Id of the person to retrieve.")] int? id)
     => new(ChatRole.User, $"""
                            Find the person with id {id} using the available tool.
 
@@ -29,7 +29,7 @@ public class PeoplePrompts
 
     [McpServerPrompt, Description("Prompt to activate a person.")]
     public static ChatMessage ActivatePerson(
-        [Description("Id of the person.")] int id = 0)
+        [Description("Id of the person.")] int? id)
     => new(ChatRole.User, $"""
                            Activate the person with id {id} using the available tool.
 
@@ -40,7 +40,7 @@ public class PeoplePrompts
 
     [McpServerPrompt, Description("Prompt to deactivate a person.")]
     public static ChatMessage DeactivatePerson(
-        [Description("Id of the person.")] int id = 0)
+        [Description("Id of the person.")] int? id)
     => new(ChatRole.User, $"""
                            Deactivate the person with id {id} using the available tool.
 
