@@ -2,4 +2,5 @@
   <Project Path="BlazorAI/BlazorAI.csproj" />
   <Project Path="FirstChatbot/FirstChatbot.csproj" />
   <Project Path="McpServer/McpServer.csproj" Id="77cb651e-018a-4f56-b361-1a829ab2ddac" />
+  <Project Path="WebAPI_AI/WebAPI_AI.csproj" Id="dccef1fd-aefe-4a52-9a09-d8ac1d47785d" />
 </Solution>
