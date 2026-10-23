@@ -1,8 +1,24 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "AI Chat";
+    ViewData["BodyClass"] = "chat-page";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="chat-layout">
+    <aside class="chat-sidebar">
+        <button id="btnNewChat" class="btn btn-primary w-100 mb-3">New Chat</button>
+        <div id="conversationList" class="conversations">
+        </div>
+    </aside>
+    <main class="chat-wrapper">
+        <h3 class="chat-title">AI Chat</h3>
+        <div id="chatMessages" class="chat-messages">
+        </div>
+        <form id="chatForm">
+            <div class="chat-input">
+                <input id="messageText" class="form-control" placeholder="Type your message..." autocomplete="off"/>
+                <button id="btnSend"type="submit" class="btn btn-primary">Send</button>
+                <button id="btnCancel" type="button" class="btn btn-outline-secondary" disabled>Cancel</button>
+            </div>
+        </form>
+    </main>
 </div>

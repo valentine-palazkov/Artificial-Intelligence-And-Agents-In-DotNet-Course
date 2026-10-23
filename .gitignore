@@ -212,4 +212,4 @@ FakesAssemblies/
 
 # Sqlite
 *.db*
-/WebAPI_AI/wwwroot
+
