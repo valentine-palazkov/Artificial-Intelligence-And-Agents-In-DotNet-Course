@@ -21,6 +21,7 @@ builder.Services.AddTransient<EvaluateWeatherConditions>();
 builder.Services.AddTransient<FakeSendEmailService>();
 builder.Services.AddTransient<IWeatherService, WeatherApiService>();
 builder.Services.AddTransient<IChatClientFactory, ChatClientFactory>();
+builder.Services.AddHttpClient();
 
 
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
