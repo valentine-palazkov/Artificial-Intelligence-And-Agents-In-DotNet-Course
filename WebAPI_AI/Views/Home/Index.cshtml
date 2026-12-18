@@ -27,13 +27,13 @@
 @section Scripts {
     <script>
 
-        /* Register main chat */
         const chatForm = document.getElementById('chatForm');
         const messageText = document.getElementById('messageText');
         const chatMessages = document.getElementById('chatMessages');
         const currentConversationId = document.getElementById('currentConversationId');
         const conversationList = document.getElementById('conversationList');
 
+        // Load conversations on page load
         document.addEventListener('DOMContentLoaded', async () => {
             await loadConversations();
 
@@ -42,11 +42,14 @@
             if (firstConversation) {
                 const id = firstConversation.dataset.conversationId;
                 currentConversationId.value = id;
+                markConversationAsActive(id);
+                loadConversation(id);
             } else {
                 await createNewChat();
             }
         });
 
+        // Load conversations from the API and populate the conversation list
         async function loadConversations() {
             const response = await fetch('/api/chat/GetConversations');
             if (!response.ok) return;
@@ -97,9 +100,11 @@
             const data = await response.json();
             currentConversationId.value = data.id;
             await loadConversations();
+            await loadConversation(data.id);
+            markConversationAsActive(data.id);
         }
 
-
+        // Register new message submission
         chatForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             const text = messageText.value.trim();
@@ -113,7 +118,7 @@
                 }
 
                 addMessage('User', text);
-                const assistantMessageDiv = addMessage('Assistant', '');
+                const assistantMessageDiv = addMessage('AI', '');
                 const assistantMessageBody = assistantMessageDiv.querySelector(".message-body");
 
                 const response = await fetch('/api/chat/send', {
@@ -139,6 +144,26 @@
             }
         });
 
+        function markConversationAsActive(id) {
+            document.querySelectorAll('.conversation-item').forEach(item => {
+                item.classList.toggle('active', item.dataset.conversationId === id);
+            });
+        }
+
+        async function loadConversation(id) {
+            const response = await fetch(`/api/chat/GetConversation?id=${id}`);
+            const data = await response.json();
+
+            chatMessages.innerHTML = '';
+
+            data.messages.forEach(message => {
+                addMessage(message.role, message.text);
+            });
+
+            scrollToBottom();
+        }
+
+        // adds a message to the chat window with the specified role and text
         function addMessage(role, text) {
             const div = document.createElement('div');
             div.className = `message ${getCssClass(role)}`;
@@ -155,11 +180,27 @@
             return div;
         }
 
+        conversationList.addEventListener('click', async (event) => {
+            const deleteButton = event.target.closest('[data-delete-conversation-id]');
+
+            if (deleteButton) {
+                return;
+            }
+
+            const button = event.target.closest('[data-conversation-id]');
+            if (!button) return;
+
+            const id = button.dataset.conversationId;
+            currentConversationId.value = id;
+            await loadConversation(id);
+            markConversationAsActive(id);
+        });
+
         function getCssClass(role) {
             switch (role) {
                 case 'User':
                     return 'user';
-                case 'Assistant':
+                case 'AI':
                     return 'assistant';
                 case 'System':
                     return 'system';
@@ -172,7 +213,7 @@
             switch (role) {
                 case 'User':
                     return 'You';
-                case 'Assistant':
+                case 'AI':
                     return 'AI';
                 case 'System':
                     return 'System';

@@ -43,6 +43,47 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
     }
 
     /// <summary>
+    /// Retrieves a chat conversation with its messages for the authenticated user.
+    /// </summary>
+    /// <param name="id">The unique identifier of the conversation to retrieve.</param>
+    /// <returns>An action result containing the conversation data transfer object with its messages ordered by sequence; a
+    /// forbidden result if the user is not authenticated, or a not-found result if the conversation does not exist or
+    /// does not belong to the user.</returns>
+    [HttpGet("GetConversation")]
+    public async Task<ActionResult<ConversationDTO>> GetConversation(Guid id)
+    {
+        var userId = GetUserId();
+        if (userId == null)
+        {
+            return Forbid();
+        }
+
+        var conversationDb = await dbContext
+            .ChatConversations
+            .Include(c => c.Messages)
+            .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+
+        if (conversationDb == null)
+        {
+            return NotFound();
+        }
+
+        var conversationDto = new ConversationDTO
+        {
+            Id = conversationDb.Id,
+            Messages = conversationDb.Messages
+                .OrderBy(m => m.Order)
+                .Select(m => new ChatMessageUI
+                {
+                    Role = m.Role,
+                    Text = m.Text
+                })
+                .ToList()
+        };
+        return conversationDto;
+    }
+
+    /// <summary>
     /// Creates a new chat conversation for the authenticated user.
     /// </summary>
     /// <returns>An action result containing the identifier of the newly created conversation, or an unauthorized result if the
