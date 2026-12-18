@@ -33,6 +33,15 @@ public class Chatbot
         _messages.AddRange(history.Select(m => new ChatMessage(m.Role == MessageRole.AI ? ChatRole.Assistant : ChatRole.User, m.Text)));
     }
 
+    /// <summary>
+    /// Sends a user prompt to the assistant and streams the response, updating the conversation as messages arrive.
+    /// </summary>
+    /// <remarks>Does nothing if the prompt is null, empty, or whitespace. If the operation is canceled, the
+    /// cancellation is handled and the exception is rethrown.</remarks>
+    /// <param name="userPrompt">The text of the user's message to send to the assistant.</param>
+    /// <param name="onChange">An optional callback invoked as the assistant's response is received.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that completes when the assistant's response has been fully received.</returns>
     public async Task SendMessageStreamAsync(string userPrompt, Func<string, Task>? onChange, CancellationToken cancellationToken = default)
     {
         if(string.IsNullOrWhiteSpace(userPrompt))

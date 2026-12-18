@@ -16,6 +16,11 @@ namespace WebAPI_AI.Controllers;
 public class ChatController(IChatClientFactory chatClientFactory, ChatOptions chatOptions, ApplicationDbContext dbContext)
     : ControllerBase
 {
+    /// <summary>
+    /// Creates a new chat conversation for the authenticated user.
+    /// </summary>
+    /// <returns>An action result containing the identifier of the newly created conversation, or an unauthorized result if the
+    /// user is not authenticated.</returns>
     [HttpPost("NewChat")]
     public async Task<IActionResult> NewChat()
     {
@@ -42,6 +47,14 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         return Ok(new {id});
     }
 
+    /// <summary>
+    /// Sends a message to the AI chatbot for the specified conversation and returns the AI's response.
+    /// </summary>
+    /// <remarks>The conversation must belong to the signed-in user. The request is canceled when the client
+    /// disconnects, in which case the last received response fragment is still returned.</remarks>
+    /// <param name="dto">The message to send, including the target conversation identifier and the message text.</param>
+    /// <returns>An action result containing the AI's response text, or a message describing the validation failure when the user
+    /// is not signed in, the conversation identifier is missing, or the conversation does not exist.</returns>
     [HttpPost("send")]
     public async Task<ActionResult<string>> Send([FromBody] SendMessageDTO dto)
     {
@@ -91,6 +104,14 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         return aiResponse;
     }
 
+    /// <summary>
+    /// Persists the specified chat messages to the database for the given conversation.
+    /// </summary>
+    /// <remarks>Does nothing if the conversation is not found for the specified user.</remarks>
+    /// <param name="conversationId">The unique identifier of the conversation to which the messages belong.</param>
+    /// <param name="userId">The unique identifier of the user who owns the conversation.</param>
+    /// <param name="messages">The messages to persist, stored in the order they appear in the array.</param>
+    /// <returns>A task that represents the asynchronous save operation.</returns>
     private async Task SaveMessages(Guid conversationId, string userId, ChatMessageUI[] messages)
     {
         var conversation = await dbContext
@@ -120,6 +141,12 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         await dbContext.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Creates a new instance of the Chatbot class for the specified conversation and user.
+    /// </summary>
+    /// <param name="conversationId"></param>
+    /// <param name="userId"></param>
+    /// <returns></returns>
     private async Task<Chatbot> CreateChatBotAsync(Guid conversationId, string userId)
     {
         var messages = await dbContext

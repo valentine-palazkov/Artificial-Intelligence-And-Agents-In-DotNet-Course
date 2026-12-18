@@ -2,6 +2,11 @@
 
 internal class EvaluateWeatherConditions
 {
+    /// <summary>
+    /// Evaluates the given weather condition string and returns a corresponding message indicating whether it is suitable for outdoor activities or not.
+    /// </summary>
+    /// <param name="weatherCondition"></param>
+    /// <returns></returns>
     public string EvaluateConditions(string weatherCondition)
     {
         weatherCondition = weatherCondition.ToLower();

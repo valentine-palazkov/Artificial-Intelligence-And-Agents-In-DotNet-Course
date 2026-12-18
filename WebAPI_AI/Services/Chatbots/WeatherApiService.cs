@@ -26,8 +26,18 @@ public class Condition
     public string Text { get; set; } = default!;
 }
 
+/// <summary>
+/// Provides weather information by querying the WeatherAPI service.
+/// </summary>
+/// <param name="httpClient">The client used to send HTTP requests to the weather API.</param>
+/// <param name="lmSettings">The monitor that provides access to the current language model settings, including the weather API key.</param>
 internal class WeatherApiService(HttpClient httpClient, IOptionsMonitor<LmSettings> lmSettings) : IWeatherService
 {
+    /// <summary>
+    /// Gets the current weather for the specified city by querying the WeatherAPI service.
+    /// </summary>
+    /// <param name="city">The city for which to retrieve weather information.</param>
+    /// <returns>The current weather condition for the specified city.</returns>
     public async Task<string> GetWeather(string city)
     {
         var apiKey = lmSettings.CurrentValue.WeatherApiKey;

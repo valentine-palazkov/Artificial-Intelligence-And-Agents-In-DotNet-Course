@@ -3,6 +3,11 @@ using WebAPI_AI.Services.Chatbots;
 
 namespace WebAPI_AI.Utilities;
 
+/// <summary>
+/// Provides extension methods for resolving AI tools from a service provider.
+/// </summary>
+/// <remarks>Includes weather, email, and approval-required email tools that can be supplied to an AI
+/// agent.</remarks>
 public static class Tools
 {
     public static IEnumerable<AITool> GetTools(this IServiceProvider sp)

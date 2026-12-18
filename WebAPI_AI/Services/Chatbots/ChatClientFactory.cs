@@ -8,6 +8,10 @@ namespace WebAPI_AI.Services.Chatbots;
 public class ChatClientFactory(IOptions<LmSettings> settingsOptions, IServiceProvider sp)
     : IChatClientFactory
 {
+    /// <summary>
+    /// Creates a new instance of the IChatClient interface using the configured settings and service provider.
+    /// </summary>
+    /// <returns></returns>
     public IChatClient Create()
     {
         var settings = settingsOptions.Value;

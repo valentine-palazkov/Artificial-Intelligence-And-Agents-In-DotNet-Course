@@ -2,6 +2,13 @@
 
 namespace WebAPI_AI.Services.Chatbots;
 
+/// <summary>
+/// Provides a fake implementation of an email sending service that simulates sending emails by writing them to the
+/// console.
+/// </summary>
+/// <remarks>Validates that the email subject starts with an uppercase letter and throws an exception otherwise,
+/// which allows AI agents to detect and correct invalid arguments when detailed function invocation errors are
+/// enabled.</remarks>
 public class FakeSendEmailService
 {
     [Description("Sends an email to a recipient.")]

@@ -34,7 +34,7 @@ builder.Services.AddTransient<ChatOptions>(sp =>
     return new ChatOptions
     {
         Tools = [.. sp.GetTools()],
-        Temperature = 0.7f,
+        Temperature = 0.7f, // Not so suitable for tool calling as 0.4f down below.
         MaxOutputTokens = 2000
     };
 });
