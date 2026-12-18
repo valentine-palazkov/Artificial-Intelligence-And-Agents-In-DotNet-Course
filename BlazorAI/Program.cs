@@ -42,7 +42,7 @@ builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp 
         new ApiKeyCredential(lmSettings.ApiKey),
         new OpenAIClientOptions
         {
-            Endpoint = lmSettings.Endpoint
+            Endpoint = lmSettings.EmbeddingEndpoint ?? lmSettings.Endpoint
         });
 
     return embeddingClient.AsIEmbeddingGenerator();

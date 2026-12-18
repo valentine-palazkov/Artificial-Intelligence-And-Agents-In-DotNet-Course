@@ -26,10 +26,28 @@
 
 @section Scripts {
     <script>
-        const chatForm = document.getElementById('chatForm')!;
-        const messageText = document.getElementById('messageText')!;
-        const chatMessages = document.getElementById('chatMessages')!;
-        const currentConversationId = document.getElementById('currentConversationId')!;
+
+        // Register New Chat
+        const btnNewChat = document.getElementById('btnNewChat');
+        btnNewChat?.addEventListener("click", async (event) => {
+            await createNewChat();
+        });
+
+        async function createNewChat() {
+            const response = await fetch('/api/chat/NewChat', { method: 'POST' });
+            if (!response.ok) return;
+
+            const data = await response.json();
+            currentConversationId.value = data.id;
+            chatMessages.innerHTML = '';
+        }
+
+
+        /* Register main chat */
+        const chatForm = document.getElementById('chatForm');
+        const messageText = document.getElementById('messageText');
+        const chatMessages = document.getElementById('chatMessages');
+        const currentConversationId = document.getElementById('currentConversationId');
 
         chatForm.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -38,15 +56,19 @@
 
             messageText.value = '';
 
-            addMessage('User', text);
-            const assistantMessageDiv = addMessage('Assistant', '')!;
-            const assistantMessageBody = assistantMessageDiv.querySelector(".message-body")!;
-
             try {
+                if (!currentConversationId?.value) {
+                    await createNewChat();
+                }
+
+                addMessage('User', text);
+                const assistantMessageDiv = addMessage('Assistant', '');
+                const assistantMessageBody = assistantMessageDiv.querySelector(".message-body");
+
                 const response = await fetch('/api/chat/send', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ conversationId: null, text })
+                    body: JSON.stringify({ conversationId: currentConversationId?.value || null, text })
                 });
 
                 if (!response.ok || !response.body) {
