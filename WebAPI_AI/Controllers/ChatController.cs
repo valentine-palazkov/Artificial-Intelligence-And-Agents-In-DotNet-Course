@@ -17,6 +17,32 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
     : ControllerBase
 {
     /// <summary>
+    /// Retrieves a list of conversation summaries for the authenticated user, ordered by most recently updated.
+    /// </summary>
+    /// <returns>An action result containing the list of conversation summaries, or an unauthorized result if the user cannot be
+    /// identified.</returns>
+    [HttpGet("GetConversations")]
+    public async Task<ActionResult<List<ConversationSummaryDTO>>> GetConversations()
+    {
+        var userId = GetUserId();
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+        var conversations = await dbContext
+            .ChatConversations
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.UpdatedAtUtc)
+            .Select(c => new ConversationSummaryDTO
+            {
+                Id = c.Id,
+                Title = c.Title
+            })
+            .ToListAsync();
+        return conversations;
+    }
+
+    /// <summary>
     /// Creates a new chat conversation for the authenticated user.
     /// </summary>
     /// <returns>An action result containing the identifier of the newly created conversation, or an unauthorized result if the

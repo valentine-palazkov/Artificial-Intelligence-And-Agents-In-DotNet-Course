@@ -27,6 +27,63 @@
 @section Scripts {
     <script>
 
+        /* Register main chat */
+        const chatForm = document.getElementById('chatForm');
+        const messageText = document.getElementById('messageText');
+        const chatMessages = document.getElementById('chatMessages');
+        const currentConversationId = document.getElementById('currentConversationId');
+        const conversationList = document.getElementById('conversationList');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadConversations();
+
+            const firstConversation = conversationList.querySelector('[data-conversation-id]');
+
+            if (firstConversation) {
+                const id = firstConversation.dataset.conversationId;
+                currentConversationId.value = id;
+            } else {
+                await createNewChat();
+            }
+        });
+
+        async function loadConversations() {
+            const response = await fetch('/api/chat/GetConversations');
+            if (!response.ok) return;
+
+            const conversations = await response.json();
+            conversationList.innerHTML = '';
+
+            // Populate the conversation list
+            conversations.forEach(conversation => {
+                const row = document.createElement('div');
+                row.className = 'conversation-row';
+
+                // Create a button for each conversation
+                const button = document.createElement('button');
+                button.className = "conversation-item";
+                button.dataset.conversationId = conversation.id;
+                button.textContent = conversation.title;
+
+                // highlight the active conversation
+                if (conversation.id === currentConversationId.value) {
+                    button.classList.add('active');
+                }
+
+                const deleteButton = document.createElement('button');
+                deleteButton.type = "button";
+                deleteButton.className = "conversation-delete";
+                deleteButton.dataset.deleteConversationId = conversation.id;
+                deleteButton.textContent = "x";
+
+                row.appendChild(button);
+                row.appendChild(deleteButton);
+                conversationList.appendChild(row);
+            });
+
+            return conversations;
+        }
+
         // Register New Chat
         const btnNewChat = document.getElementById('btnNewChat');
         btnNewChat?.addEventListener("click", async (event) => {
@@ -39,15 +96,9 @@
 
             const data = await response.json();
             currentConversationId.value = data.id;
-            chatMessages.innerHTML = '';
+            await loadConversations();
         }
 
-
-        /* Register main chat */
-        const chatForm = document.getElementById('chatForm');
-        const messageText = document.getElementById('messageText');
-        const chatMessages = document.getElementById('chatMessages');
-        const currentConversationId = document.getElementById('currentConversationId');
 
         chatForm.addEventListener('submit', async (event) => {
             event.preventDefault();
