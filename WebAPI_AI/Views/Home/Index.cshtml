@@ -26,10 +26,10 @@
 
 @section Scripts {
     <script>
-        const chatForm = document.getElementById('chatForm');
-        const messageText = document.getElementById('messageText');
-        const chatMessages = document.getElementById('chatMessages');
-        const currentConversationId = document.getElementById('currentConversationId');
+        const chatForm = document.getElementById('chatForm')!;
+        const messageText = document.getElementById('messageText')!;
+        const chatMessages = document.getElementById('chatMessages')!;
+        const currentConversationId = document.getElementById('currentConversationId')!;
 
         chatForm.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -39,8 +39,8 @@
             messageText.value = '';
 
             addMessage('User', text);
-            const assistantMessageDiv = addMessage('Assistant', '');
-            const assistantMessageBody = assistantMessageDiv.querySelector(".message-body");
+            const assistantMessageDiv = addMessage('Assistant', '')!;
+            const assistantMessageBody = assistantMessageDiv.querySelector(".message-body")!;
 
             try {
                 const response = await fetch('/api/chat/send', {
