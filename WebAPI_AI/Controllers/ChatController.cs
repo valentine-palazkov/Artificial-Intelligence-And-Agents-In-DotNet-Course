@@ -171,6 +171,26 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         return aiResponse;
     }
 
+    [HttpPost("DeleteConversation")]
+    public async Task<IActionResult> DeleteConversation([FromBody] Guid conversationId)
+    {
+        var userId = GetUserId();
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var deletedConversation = await dbContext.ChatConversations.Where(c => c.Id == conversationId && c.UserId == userId)
+            .ExecuteDeleteAsync();
+
+        if(deletedConversation == 0)
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
+
     /// <summary>
     /// Persists the specified chat messages to the database for the given conversation.
     /// </summary>

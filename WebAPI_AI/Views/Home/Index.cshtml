@@ -184,6 +184,7 @@
             const deleteButton = event.target.closest('[data-delete-conversation-id]');
 
             if (deleteButton) {
+                await deleteConversation(deleteButton.dataset.deleteConversationId);
                 return;
             }
 
@@ -195,6 +196,38 @@
             await loadConversation(id);
             markConversationAsActive(id);
         });
+
+        // delete conversation
+        async function deleteConversation(id) {
+            if (!confirm('Are you sure you want to delete this conversation?')) return;
+
+            const response = await fetch("/api/chat/DeleteConversation", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(id)
+            });
+
+            const conversations = await loadConversations();
+            const wasActiveConversation = currentConversationId.value === id;
+
+            if (!wasActiveConversation) {
+                loadConversations();
+                markConversationAsActive(currentConversationId.value);
+                return;
+            }
+
+            if (conversations.length > 0) {
+                const firstConversation = conversations[0];
+                currentConversationId.value = firstConversation.id;
+                await loadConversation(firstConversation.id);
+                markConversationAsActive(firstConversation.id);
+                return;
+            }
+
+            chatMessages.innerHTML = '';
+            currentConversationId.value = '';
+            await createNewChat();
+        }
 
         function getCssClass(role) {
             switch (role) {
