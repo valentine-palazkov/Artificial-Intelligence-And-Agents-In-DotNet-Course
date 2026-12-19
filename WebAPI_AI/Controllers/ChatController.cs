@@ -173,7 +173,7 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         }
         catch (OperationCanceledException)
         {
-
+            await SaveMessages(conversationId, userId, chatbot.Conversation.ToArray());
         }
     }
 

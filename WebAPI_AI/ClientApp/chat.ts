@@ -13,6 +13,9 @@ const messageText = document.getElementById('messageText') as HTMLInputElement;
 const chatMessages = document.getElementById('chatMessages') as HTMLElement;
 const currentConversationId = document.getElementById('currentConversationId') as HTMLInputElement;
 const conversationList = document.getElementById('conversationList') as HTMLElement;
+const btnCancel = document.getElementById('btnCancel') as HTMLButtonElement;
+const btnSend = document.getElementById('btnSend') as HTMLButtonElement;
+let currentAbortController: AbortController | null = null;
 
 // Load conversations on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -93,19 +96,25 @@ chatForm.addEventListener('submit', async (event) => {
 
     messageText.value = '';
 
+    if (!currentConversationId.value) {
+        await createNewChat();
+    }
+
+    addMessage('User', text);
+    const assistantMessageDiv = addMessage('AI', '');
+    const assistantMessageBody = assistantMessageDiv.querySelector<HTMLElement>(".message-body")!;
+
+    setPrcocessingControls(true);
+
+    const abortController = new AbortController();
+    currentAbortController = abortController;
+
     try {
-        if (!currentConversationId.value) {
-            await createNewChat();
-        }
-
-        addMessage('User', text);
-        const assistantMessageDiv = addMessage('AI', '');
-        const assistantMessageBody = assistantMessageDiv.querySelector<HTMLElement>(".message-body")!;
-
         const response = await fetch('/api/chat/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ conversationId: currentConversationId.value || null, text })
+            body: JSON.stringify({ conversationId: currentConversationId.value || null, text }),
+            signal: abortController.signal
         });
 
         if (!response.ok || !response.body) {
@@ -122,12 +131,25 @@ chatForm.addEventListener('submit', async (event) => {
         markConversationAsActive(currentConversationId.value);
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
+            markReponseAsCancelled(assistantMessageBody);
             return;
         }
 
         throw error;
+    } finally {
+        setPrcocessingControls(false);
     }
 });
+
+function markReponseAsCancelled(aiMessageBody: HTMLElement): void {
+    const currentText = aiMessageBody.textContent.trim();
+
+    aiMessageBody.textContent = currentText
+        ? `${currentText} [cancelled]`
+        : '[Response cancelled.]';
+
+    scrollToBottom();
+}
 
 function markConversationAsActive(id: string): void {
     document.querySelectorAll<HTMLElement>('.conversation-item').forEach(item => {
@@ -290,3 +312,13 @@ function getLabel(role: string): string {
 function scrollToBottom(): void {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
+
+function setPrcocessingControls(isProcessing: boolean): void {
+    btnCancel.disabled = !isProcessing;
+    btnSend.disabled = isProcessing;
+    messageText.disabled = isProcessing;
+}
+
+btnCancel.addEventListener('click', () => {
+    currentAbortController?.abort();
+});
