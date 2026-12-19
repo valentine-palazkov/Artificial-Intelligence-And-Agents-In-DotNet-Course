@@ -1,0 +1,241 @@
+interface Conversation {
+    id: string;
+    title: string;
+}
+
+interface ChatMessage {
+    role: string;
+    text: string;
+}
+
+const chatForm = document.getElementById('chatForm') as HTMLFormElement;
+const messageText = document.getElementById('messageText') as HTMLInputElement;
+const chatMessages = document.getElementById('chatMessages') as HTMLElement;
+const currentConversationId = document.getElementById('currentConversationId') as HTMLInputElement;
+const conversationList = document.getElementById('conversationList') as HTMLElement;
+
+// Load conversations on page load
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadConversations();
+
+    const firstConversation = conversationList.querySelector<HTMLElement>('[data-conversation-id]');
+
+    if (firstConversation) {
+        const id = firstConversation.dataset.conversationId!;
+        currentConversationId.value = id;
+        markConversationAsActive(id);
+        loadConversation(id);
+    } else {
+        await createNewChat();
+    }
+});
+
+// Load conversations from the API and populate the conversation list
+async function loadConversations(): Promise<Conversation[]> {
+    const response = await fetch('/api/chat/GetConversations');
+    if (!response.ok) return [];
+
+    const conversations = (await response.json()) as Conversation[];
+    conversationList.innerHTML = '';
+
+    // Populate the conversation list
+    conversations.forEach(conversation => {
+        const row = document.createElement('div');
+        row.className = 'conversation-row';
+
+        // Create a button for each conversation
+        const button = document.createElement('button');
+        button.className = "conversation-item";
+        button.dataset.conversationId = conversation.id;
+        button.textContent = conversation.title;
+
+        // highlight the active conversation
+        if (conversation.id === currentConversationId.value) {
+            button.classList.add('active');
+        }
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = "button";
+        deleteButton.className = "conversation-delete";
+        deleteButton.dataset.deleteConversationId = conversation.id;
+        deleteButton.textContent = "x";
+
+        row.appendChild(button);
+        row.appendChild(deleteButton);
+        conversationList.appendChild(row);
+    });
+
+    return conversations;
+}
+
+// Register New Chat
+const btnNewChat = document.getElementById('btnNewChat');
+btnNewChat?.addEventListener("click", async () => {
+    await createNewChat();
+});
+
+async function createNewChat(): Promise<void> {
+    const response = await fetch('/api/chat/NewChat', { method: 'POST' });
+    if (!response.ok) return;
+
+    const data = (await response.json()) as { id: string };
+    currentConversationId.value = data.id;
+    await loadConversations();
+    await loadConversation(data.id);
+    markConversationAsActive(data.id);
+}
+
+// Register new message submission
+chatForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = messageText.value.trim();
+    if (!text) return;
+
+    messageText.value = '';
+
+    try {
+        if (!currentConversationId.value) {
+            await createNewChat();
+        }
+
+        addMessage('User', text);
+        const assistantMessageDiv = addMessage('AI', '');
+        const assistantMessageBody = assistantMessageDiv.querySelector<HTMLElement>(".message-body")!;
+
+        const response = await fetch('/api/chat/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ conversationId: currentConversationId.value || null, text })
+        });
+
+        if (!response.ok || !response.body) {
+            assistantMessageBody.textContent = 'Unable to get a response from the AI.';
+            return;
+        }
+
+        const answer = await response.text();
+        assistantMessageBody.textContent = answer;
+
+    } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+            return;
+        }
+
+        throw error;
+    }
+});
+
+function markConversationAsActive(id: string): void {
+    document.querySelectorAll<HTMLElement>('.conversation-item').forEach(item => {
+        item.classList.toggle('active', item.dataset.conversationId === id);
+    });
+}
+
+async function loadConversation(id: string): Promise<void> {
+    const response = await fetch(`/api/chat/GetConversation?id=${id}`);
+    const data = (await response.json()) as { messages: ChatMessage[] };
+
+    chatMessages.innerHTML = '';
+
+    data.messages.forEach(message => {
+        addMessage(message.role, message.text);
+    });
+
+    scrollToBottom();
+}
+
+// adds a message to the chat window with the specified role and text
+function addMessage(role: string, text: string): HTMLElement {
+    const div = document.createElement('div');
+    div.className = `message ${getCssClass(role)}`;
+
+    div.innerHTML = `
+        <div class="message-header">${getLabel(role)}</div>
+        <div class="message-body"></div>
+    `;
+
+    div.querySelector<HTMLElement>('.message-body')!.textContent = text;
+    chatMessages.appendChild(div);
+    scrollToBottom();
+
+    return div;
+}
+
+conversationList.addEventListener('click', async (event) => {
+    const deleteButton = (event.target as HTMLElement).closest<HTMLElement>('[data-delete-conversation-id]');
+
+    if (deleteButton) {
+        await deleteConversation(deleteButton.dataset.deleteConversationId!);
+        return;
+    }
+
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-conversation-id]');
+    if (!button) return;
+
+    const id = button.dataset.conversationId!;
+    currentConversationId.value = id;
+    await loadConversation(id);
+    markConversationAsActive(id);
+});
+
+// delete conversation
+async function deleteConversation(id: string): Promise<void> {
+    if (!confirm('Are you sure you want to delete this conversation?')) return;
+
+    const response = await fetch("/api/chat/DeleteConversation", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(id)
+    });
+
+    const conversations = await loadConversations();
+    const wasActiveConversation = currentConversationId.value === id;
+
+    if (!wasActiveConversation) {
+        loadConversations();
+        markConversationAsActive(currentConversationId.value);
+        return;
+    }
+
+    if (conversations.length > 0) {
+        const firstConversation = conversations[0];
+        currentConversationId.value = firstConversation.id;
+        await loadConversation(firstConversation.id);
+        markConversationAsActive(firstConversation.id);
+        return;
+    }
+
+    chatMessages.innerHTML = '';
+    currentConversationId.value = '';
+    await createNewChat();
+}
+
+function getCssClass(role: string): string {
+    switch (role) {
+        case 'User':
+            return 'user';
+        case 'AI':
+            return 'assistant';
+        case 'System':
+            return 'system';
+        default:
+            return 'system';
+    }
+}
+
+function getLabel(role: string): string {
+    switch (role) {
+        case 'User':
+            return 'You';
+        case 'AI':
+            return 'AI';
+        case 'System':
+            return 'System';
+        default:
+            return 'System';
+    }
+}
+
+function scrollToBottom(): void {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}

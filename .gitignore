@@ -213,3 +213,10 @@ FakesAssemblies/
 # Sqlite
 *.db*
 
+# Node
+node_modules/
+
+# TypeScript compiled output (built from ClientApp via `npm run build`)
+WebAPI_AI/wwwroot/js/*
+!WebAPI_AI/wwwroot/js/site.js
+

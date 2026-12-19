@@ -22,4 +22,13 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
+  <!-- Compile ClientApp TypeScript into wwwroot/js (output is git-ignored) -->
+  <Target Name="RestoreClientAppPackages" Condition="!Exists('$(MSBuildProjectDirectory)\node_modules')">
+    <Exec Command="npm install" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <Target Name="BuildClientApp" BeforeTargets="BeforeBuild" DependsOnTargets="RestoreClientAppPackages">
+    <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
 </Project>

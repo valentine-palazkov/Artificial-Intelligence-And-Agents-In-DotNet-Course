@@ -211,8 +211,13 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
             return;
         }
 
-        var persistedMessages = conversation.Messages.OrderBy(m => m.Order).ToList();
-        for(int i = 0; i < messages.Length; i++)
+        // The chatbot's conversation contains the full history plus the new exchange,
+        // so only persist the messages that are not already stored.
+        var nextOrder = conversation.Messages.Count == 0
+            ? 0
+            : conversation.Messages.Max(m => m.Order) + 1;
+
+        for(int i = conversation.Messages.Count; i < messages.Length; i++)
         {
             var message = messages[i];
             dbContext.Messages.Add(new Entities.ChatMessage
@@ -220,7 +225,7 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
                 ChatConversationId = conversationId,
                 Role = message.Role,
                 Text = message.Text,
-                Order = i
+                Order = nextOrder + (i - conversation.Messages.Count)
             });
         }
 
