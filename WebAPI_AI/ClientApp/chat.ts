@@ -116,6 +116,8 @@ chatForm.addEventListener('submit', async (event) => {
         const answer = await response.text();
         assistantMessageBody.textContent = answer;
 
+        await loadConversations();
+        markConversationAsActive(currentConversationId.value);
     } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
             return;

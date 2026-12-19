@@ -213,7 +213,8 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
 
         // The chatbot's conversation contains the full history plus the new exchange,
         // so only persist the messages that are not already stored.
-        var nextOrder = conversation.Messages.Count == 0
+        bool firstMessageArrived = conversation.Messages.Count == 0;
+        var nextOrder = firstMessageArrived
             ? 0
             : conversation.Messages.Max(m => m.Order) + 1;
 
@@ -229,8 +230,37 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
             });
         }
 
+        conversation.Title = GetConversationTitle(conversation.Title, messages);
+
         conversation.UpdatedAtUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Derives a conversation title from the current title or the first user message.
+    /// </summary>
+    /// <param name="currentTitle">The current conversation title.</param>
+    /// <param name="messages">The messages in the conversation.</param>
+    /// <returns>The current title if it is not the default "New chat" title or if the first user message is empty; otherwise the
+    /// trimmed first user message, truncated to 60 characters with a trailing ".." when longer.</returns>
+    private static string GetConversationTitle(string currentTitle, ChatMessageUI[] messages)
+    {
+        if(currentTitle != "New chat")
+        {
+            return currentTitle;
+        }
+
+        var firstUserMessage = messages.FirstOrDefault(m => m.Role == MessageRole.User)?
+            .Text.Trim();
+        
+        if(string.IsNullOrWhiteSpace(firstUserMessage))
+        {
+            return currentTitle;
+        }
+
+        return firstUserMessage.Length <= 60
+            ? firstUserMessage
+            : firstUserMessage[..60] + "..";
     }
 
     /// <summary>
