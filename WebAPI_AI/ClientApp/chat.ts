@@ -122,8 +122,10 @@ chatForm.addEventListener('submit', async (event) => {
             return;
         }
 
+        // The server sends the cumulative response text with each event,
+        // so the whole body is re-rendered as markdown on every update.
         await readStreamedResponse(response, (delta) => {
-            assistantMessageBody.textContent = delta;
+            renderMarkdownInto(assistantMessageBody, delta);
             scrollToBottom();
         });
 
@@ -142,12 +144,13 @@ chatForm.addEventListener('submit', async (event) => {
 });
 
 function markReponseAsCancelled(aiMessageBody: HTMLElement): void {
-    const currentText = aiMessageBody.textContent.trim();
+    const hasContent = (aiMessageBody.textContent ?? '').trim().length > 0;
 
-    aiMessageBody.textContent = currentText
-        ? `${currentText} [cancelled]`
-        : '[Response cancelled.]';
+    const note = document.createElement('div');
+    note.className = 'cancelled-note';
+    note.textContent = hasContent ? '[cancelled]' : '[Response cancelled.]';
 
+    aiMessageBody.appendChild(note);
     scrollToBottom();
 }
 
@@ -180,11 +183,27 @@ function addMessage(role: string, text: string): HTMLElement {
         <div class="message-body"></div>
     `;
 
-    div.querySelector<HTMLElement>('.message-body')!.textContent = text;
+    const body = div.querySelector<HTMLElement>('.message-body')!;
+    if (role === 'AI') {
+        renderMarkdownInto(body, text);
+    } else {
+        body.textContent = text;
+    }
+
     chatMessages.appendChild(div);
     scrollToBottom();
 
     return div;
+}
+
+// Renders markdown text into the element as sanitized HTML with code highlighting
+function renderMarkdownInto(element: HTMLElement, markdown: string): void {
+    const html = DOMPurify.sanitize(marked.parse(markdown, { breaks: true }));
+    element.innerHTML = html;
+
+    element.querySelectorAll('pre code').forEach(block => {
+        hljs.highlightElement(block);
+    });
 }
 
 conversationList.addEventListener('click', async (event) => {
