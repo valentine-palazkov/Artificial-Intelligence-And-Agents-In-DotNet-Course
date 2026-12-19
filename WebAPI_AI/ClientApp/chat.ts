@@ -113,8 +113,10 @@ chatForm.addEventListener('submit', async (event) => {
             return;
         }
 
-        const answer = await response.text();
-        assistantMessageBody.textContent = answer;
+        await readStreamedResponse(response, (delta) => {
+            assistantMessageBody.textContent = delta;
+            scrollToBottom();
+        });
 
         await loadConversations();
         markConversationAsActive(currentConversationId.value);
@@ -210,6 +212,53 @@ async function deleteConversation(id: string): Promise<void> {
     chatMessages.innerHTML = '';
     currentConversationId.value = '';
     await createNewChat();
+}
+
+async function readStreamedResponse(response: Response, onDelta: (text: string) => void): Promise<void> {
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+
+    let buffer = '';
+    while (true) {
+        const { done, value } = await reader!.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        lines.forEach(line => {
+            processStreamEvent(line, onDelta);
+        });
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+        processStreamEvent(buffer, onDelta);
+    }
+}
+
+function processStreamEvent(line: string, onDelta: (text: string) => void): void {
+    if (!line.trim()) return;
+
+    const event = JSON.parse(line);
+    if (event.type === "StartConversation") {
+        currentConversationId.value = event.data.id;
+        return;
+    }
+
+    if (event.type === "Delta") {
+        onDelta(event.data.text ?? "");
+        return;
+    }
+
+    if (event.type === "ApprovalRequired") {
+        // Handle approval required event (e.g., show a message to the user)
+        return;
+    }
+
+    if (event.type === "Error") {
+        addMessage("System", event.data.message ?? "An error acquired while processing the response.")
+    }
 }
 
 function getCssClass(role: string): string {

@@ -7,6 +7,8 @@ using WebAPI_AI.DTOs;
 using WebAPI_AI.Entities;
 using WebAPI_AI.Services.Chatbots;
 using Microsoft.EntityFrameworkCore;
+using WebAPI_AI.Utilities;
+using System.Text.Json;
 
 namespace WebAPI_AI.Controllers;
 
@@ -123,17 +125,21 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
     /// <returns>An action result containing the AI's response text, or a message describing the validation failure when the user
     /// is not signed in, the conversation identifier is missing, or the conversation does not exist.</returns>
     [HttpPost("send")]
-    public async Task<ActionResult<string>> Send([FromBody] SendMessageDTO dto)
+    public async Task Send([FromBody] SendMessageDTO dto)
     {
         var userId = GetUserId();
         if(userId == null)
         {
-            return "You must sign in.";
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await WriteStreamEvent(StreamEvent.Error, new { Message = "You must sign in." });
+            return;
         }
 
         if(dto.ConversationId is null)
         {
-            return "You must send the conversation Id.";
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await WriteStreamEvent(StreamEvent.Error, new { Message = "You must provide the conversation Id." });
+            return;
         }
 
         var conversationId = dto.ConversationId.Value;
@@ -144,17 +150,23 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
 
         if (!conversationExists)
         {
-            return "The conversation does not exist.";
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            await WriteStreamEvent(StreamEvent.Error, new { Message = "The conversation does not exist." });
+            return;
         }
 
+        Response.ContentType = "application/x-ndjson";
+        Response.Headers.CacheControl = "no-cache";
+
+        await WriteStreamEvent(StreamEvent.StartConversation, new { id = conversationId });
+
         var chatbot = await CreateChatBotAsync(conversationId, userId);
-        var aiResponse = string.Empty;
 
         try
         {
             await chatbot.SendMessageStreamAsync(dto.Text, async delta =>
             {
-
+                await WriteStreamEvent(StreamEvent.Delta, new { text = delta });
             }, HttpContext.RequestAborted);
 
             await SaveMessages(conversationId, userId, chatbot.Conversation.ToArray());
@@ -163,12 +175,6 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         {
 
         }
-        finally
-        {
-            aiResponse = chatbot.Conversation[^1].Text;
-        }
-
-        return aiResponse;
     }
 
     [HttpPost("DeleteConversation")]
@@ -284,6 +290,14 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         }).ToArray();
 
         return new Chatbot(chatClientFactory, chatOptions, chatMessagesUI);
+    }
+
+    private async Task WriteStreamEvent(StreamEvent type, object data)
+    {
+        var theEvent = JsonSerializer.Serialize(new { type = type.ToString(), data });
+
+        await Response.WriteAsync(theEvent + "\n");
+        await Response.Body.FlushAsync();
     }
 
     private string? GetUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
