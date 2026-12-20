@@ -11,4 +11,5 @@ public class ChatConversation
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public List<ChatMessage> Messages { get; set; } = [];
+    public List<ChatApprovalRequest> ApprovalRequests { get; set; } = [];
 }

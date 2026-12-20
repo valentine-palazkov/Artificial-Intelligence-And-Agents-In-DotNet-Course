@@ -224,6 +224,48 @@ namespace WebAPI_AI.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WebAPI_AI.Entities.ChatApprovalRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ArgumentsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ChatConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatConversationId");
+
+                    b.ToTable("ApprovalRequests");
+                });
+
             modelBuilder.Entity("WebAPI_AI.Entities.ChatConversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -327,6 +369,17 @@ namespace WebAPI_AI.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WebAPI_AI.Entities.ChatApprovalRequest", b =>
+                {
+                    b.HasOne("WebAPI_AI.Entities.ChatConversation", "Conversation")
+                        .WithMany("ApprovalRequests")
+                        .HasForeignKey("ChatConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("WebAPI_AI.Entities.ChatConversation", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
@@ -349,6 +402,8 @@ namespace WebAPI_AI.Data.Migrations
 
             modelBuilder.Entity("WebAPI_AI.Entities.ChatConversation", b =>
                 {
+                    b.Navigation("ApprovalRequests");
+
                     b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618

@@ -135,7 +135,8 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
             return;
         }
 
-        if(dto.ConversationId is null)
+        // Validate that the conversation exists and belongs to the signed-in user
+        if (dto.ConversationId is null)
         {
             Response.StatusCode = StatusCodes.Status401Unauthorized;
             await WriteStreamEvent(StreamEvent.Error, new { Message = "You must provide the conversation Id." });
@@ -151,28 +152,51 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         if (!conversationExists)
         {
             Response.StatusCode = StatusCodes.Status404NotFound;
+
             await WriteStreamEvent(StreamEvent.Error, new { Message = "The conversation does not exist." });
             return;
         }
 
+        // Set the response content type to NDJSON and disable caching for streaming
         Response.ContentType = "application/x-ndjson";
         Response.Headers.CacheControl = "no-cache";
 
+        // Notify the client that the conversation has started
         await WriteStreamEvent(StreamEvent.StartConversation, new { id = conversationId });
 
+        // Create a new chatbot instance for the conversation and user, which will load the conversation history from the database.
         var chatbot = await CreateChatBotAsync(conversationId, userId);
 
+        // Send the user's message to the chatbot and stream the assistant's response back to the client, saving the conversation messages to the database when complete or canceled.
         try
         {
             await chatbot.SendMessageStreamAsync(dto.Text, async delta =>
             {
+                // Stream each fragment of the assistant's response back to the client as it arrives.
                 await WriteStreamEvent(StreamEvent.Delta, new { text = delta });
             }, HttpContext.RequestAborted);
 
+            // When the assistant's response is complete, save the conversation messages and any generated approval requests to the database.
             await SaveMessages(conversationId, userId, chatbot.Conversation.ToArray());
+
+            // If the assistant generated any approval requests, persist them to the database and notify the client that approval is required.
+            if (chatbot.GeneratedApprovalRequests.Count > 0)
+            {
+                await PersistApprovalRequests(conversationId, chatbot.GeneratedApprovalRequests);
+
+                var pendingApproval = await GetPendingApprovalRequest(conversationId, userId);
+                var pendingApprovalDto = pendingApproval?.ToDto();
+
+                await WriteStreamEvent(StreamEvent.ApprovalRequired, new
+                {
+                    toolName = pendingApprovalDto?.ToolName,
+                    arguments = pendingApprovalDto?.Arguments
+                });
+            }
         }
         catch (OperationCanceledException)
         {
+            // If the operation was canceled, save the messages received so far and rethrow the exception to propagate the cancellation.
             await SaveMessages(conversationId, userId, chatbot.Conversation.ToArray());
         }
     }
@@ -243,6 +267,23 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
     }
 
     /// <summary>
+    /// Retrieves the earliest pending approval request for a conversation.
+    /// </summary>
+    /// <param name="conversationId">The identifier of the chat conversation.</param>
+    /// <param name="userId">The identifier of the user who owns the conversation.</param>
+    /// <returns>The pending approval request with the lowest order for the conversation and user, or <see langword="null"/> if
+    /// none exists.</returns>
+    private async Task<ChatApprovalRequest?> GetPendingApprovalRequest(Guid conversationId, string userId)
+    {
+        return await dbContext.ApprovalRequests
+            .Where(r => r.ChatConversationId == conversationId
+                    && r.Conversation.UserId == userId
+                    && r.Status == ChatApprovalRequestStatus.Pending)
+            .OrderBy(r => r.Order)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>
     /// Derives a conversation title from the current title or the first user message.
     /// </summary>
     /// <param name="currentTitle">The current conversation title.</param>
@@ -298,6 +339,52 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
 
         await Response.WriteAsync(theEvent + "\n");
         await Response.Body.FlushAsync();
+    }
+
+    private async Task PersistApprovalRequests(Guid conversationId, List<ToolApprovalRequestContent> approvalRequests)
+    {
+        if(approvalRequests.Count == 0)
+        {
+            return;
+        }
+
+        var order = -1;
+
+        var approvalRequestsExist = await dbContext.ApprovalRequests
+            .AnyAsync(r => r.ChatConversationId == conversationId);
+
+        // If approval requests already exist for this conversation, retrieve the maximum order value to continue the sequence.
+        if (approvalRequestsExist)
+        {
+            order = await dbContext.ApprovalRequests
+                .Where(r => r.ChatConversationId == conversationId)
+                .Select(r => r.Order)
+                .MaxAsync();
+        }
+
+        // Persist the approval requests to the database with the appropriate order and status.
+        var now = DateTime.UtcNow;
+        foreach (var approvalRequest in approvalRequests)
+        {
+            order++;
+            if(approvalRequest.ToolCall is not FunctionCallContent functionCall)
+            {
+                continue;
+            }
+
+            dbContext.ApprovalRequests.Add(new ChatApprovalRequest
+            {
+                ChatConversationId = conversationId,
+                Order = order,
+                Status = ChatApprovalRequestStatus.Pending,
+                ToolName = Chatbot.ConvertFunctionName(functionCall.Name),
+                ArgumentsJson = JsonSerializer.Serialize(functionCall.Arguments, AIJsonUtilities.DefaultOptions),
+                RequestJson = JsonSerializer.Serialize(approvalRequest, AIJsonUtilities.DefaultOptions),
+                CreatedAtUtc = now
+            });
+        }
+
+        await dbContext.SaveChangesAsync();
     }
 
     private string? GetUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);

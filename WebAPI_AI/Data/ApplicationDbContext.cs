@@ -8,5 +8,6 @@ namespace WebAPI_AI.Data
     {
         public DbSet<ChatConversation> ChatConversations { get; set; }
         public DbSet<ChatMessage> Messages { get; set; }
+        public DbSet<ChatApprovalRequest> ApprovalRequests { get; set; }
     }
 }
