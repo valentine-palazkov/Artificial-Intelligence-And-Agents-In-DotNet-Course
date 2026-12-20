@@ -70,6 +70,8 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
             return NotFound();
         }
 
+        var approvalRequest = await GetPendingApprovalRequest(id, userId);
+
         var conversationDto = new ConversationDTO
         {
             Id = conversationDb.Id,
@@ -80,8 +82,10 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
                     Role = m.Role,
                     Text = m.Text
                 })
-                .ToList()
+                .ToList(),
+            PendingApproval = approvalRequest?.ToDto()
         };
+
         return conversationDto;
     }
 
@@ -114,6 +118,97 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         await dbContext.SaveChangesAsync();
 
         return Ok(new {id});
+    }
+
+    [HttpPost("ResolveApproval")]
+    public async Task<IActionResult> ResolveApproval([FromBody] ResolveApprovalDTO dto)
+    {
+        var userId = GetUserId();
+        if (userId == null)
+        {
+            return Unauthorized();
+        }
+
+        var conversationDB = await dbContext.ChatConversations
+            .Include(x => x.Messages.OrderBy(x => x.Order))
+            .FirstOrDefaultAsync(c => c.Id == dto.ConversationId && c.UserId == userId);
+
+        if (conversationDB == null)
+        {
+            return BadRequest("The conversation does not exist.");
+        }
+
+        var approvalRequest = await GetPendingApprovalRequest(dto.ConversationId, userId);
+        if (approvalRequest == null)
+        {
+            return BadRequest("The conversation does not have an active pending approval.");
+        }
+
+        approvalRequest.Status = dto.Approved
+            ? ChatApprovalRequestStatus.Approved
+            : ChatApprovalRequestStatus.Rejected;
+        approvalRequest.ResolvedAtUtc = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
+
+        var chatMessagesUI = conversationDB.Messages.Select(m => new ChatMessageUI
+        {
+            Role = m.Role,
+            Text = m.Text
+        }).ToArray();
+
+        chatMessagesUI.Add(new ChatMessageUI
+        {
+            Role = m.Role,
+            Text = dto.Approved ? "Action approved by user" : "Action rejected by user"
+        });
+
+        await SaveMessages(dto.ConversationId, userId, chatMessagesUI);
+
+        var nextApprovalRequest = await GetPendingApprovalRequest(dto.ConversationId, userId);
+
+        if (nextApprovalRequest is not null)
+        {
+            return Ok();
+        }
+
+        var resolvedBatch = await dbContext.ApprovalRequests
+            .Where(r => r.ChatConversationId == dto.ConversationId
+                && r.Conversation.UserId == userId
+                && (r.Status == ChatApprovalRequestStatus.Approved
+                || r.Status == ChatApprovalRequestStatus.Rejected))
+            .OrderBy(r => r.Order)
+            .ToListAsync();
+
+        var requests = resolvedBatch
+            .Select(x => JsonSerializer.Deserialize<ToolApprovalRequestContent>(x.RequestJson, AIJsonUtilities.DefaultOptions))
+            .ToList();
+
+        var responses = new List<ToolApprovalResponseContent>();
+
+        for(int i = 0; i < requests.Count; i++)
+        {
+            var currentRequest = requests[i];
+            var currentResolvedBatchItem = resolvedBatch[i];
+
+            bool approved = currentResolvedBatchItem.Status == ChatApprovalRequestStatus.Approved;
+
+            var response = currentRequest!.CreateResponse(approved);
+
+            responses.Add(response);
+        }
+
+        var chatbot = await CreateChatBotAsync(dto.ConversationId, userId);
+        await chatbot.RespondToApprovalRequests(requests!, responses, HttpContext.RequestAborted);
+
+        foreach(var item in resolvedBatch)
+        {
+            item.Status = ChatApprovalRequestStatus.Completed;
+        }
+
+        await SaveMessages(dto.ConversationId, userId, chatbot.Conversation.ToArray());
+        await PersistApprovalRequests(dto.ConversationId, chatbot.GeneratedApprovalRequests);
+
+        return Ok();
     }
 
     /// <summary>
