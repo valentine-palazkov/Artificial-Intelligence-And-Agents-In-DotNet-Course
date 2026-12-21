@@ -16,6 +16,7 @@ const conversationList = document.getElementById('conversationList') as HTMLElem
 const btnCancel = document.getElementById('btnCancel') as HTMLButtonElement;
 const btnSend = document.getElementById('btnSend') as HTMLButtonElement;
 let currentAbortController: AbortController | null = null;
+let hasPendingApproval = false;
 
 // Load conversations on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -104,7 +105,7 @@ chatForm.addEventListener('submit', async (event) => {
     const assistantMessageDiv = addMessage('AI', '');
     const assistantMessageBody = assistantMessageDiv.querySelector<HTMLElement>(".message-body")!;
 
-    setPrcocessingControls(true);
+    setProcessingControls(true);
 
     const abortController = new AbortController();
     currentAbortController = abortController;
@@ -139,7 +140,7 @@ chatForm.addEventListener('submit', async (event) => {
 
         throw error;
     } finally {
-        setPrcocessingControls(false);
+        setProcessingControls(false);
     }
 });
 
@@ -162,13 +163,18 @@ function markConversationAsActive(id: string): void {
 
 async function loadConversation(id: string): Promise<void> {
     const response = await fetch(`/api/chat/GetConversation?id=${id}`);
-    const data = (await response.json()) as { messages: ChatMessage[] };
+    const data = (await response.json()) as any;
 
     chatMessages.innerHTML = '';
+    hasPendingApproval = false;
 
-    data.messages.forEach(message => {
+    for (const message of data.messages) {
         addMessage(message.role, message.text);
-    });
+    }
+
+    if (data.pendingApproval) {
+        addApprovalRequest(data.pendingApproval);
+    }
 
     scrollToBottom();
 }
@@ -293,7 +299,11 @@ function processStreamEvent(line: string, onDelta: (text: string) => void): void
     }
 
     if (event.type === "ApprovalRequired") {
-        // Handle approval required event (e.g., show a message to the user)
+        addApprovalRequest({
+            toolName: event.data.toolName,
+            arguments: event.data.arguments
+        });
+
         return;
     }
 
@@ -332,10 +342,63 @@ function scrollToBottom(): void {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-function setPrcocessingControls(isProcessing: boolean): void {
+function setProcessingControls(isProcessing: boolean): void {
     btnCancel.disabled = !isProcessing;
-    btnSend.disabled = isProcessing;
-    messageText.disabled = isProcessing;
+    btnSend.disabled = isProcessing || hasPendingApproval;
+    messageText.disabled = isProcessing || hasPendingApproval;
+}
+
+function addApprovalRequest(approval: any): void {
+    hasPendingApproval = true;
+
+    const div = document.createElement('div');
+    div.className = 'tool-approval';
+
+    const argumentsList = Object.entries(approval.arguments ?? {})
+        .map(([key, value]) => `<li><strong>${key}:</strong> ${value}</li>`)
+        .join('');
+
+    div.innerHTML = `
+        <h4>The AI wants to perform a sensitive action</h4>
+        <p><strong>Tool:</strong> ${approval.toolName}</p>
+
+        ${argumentsList ? `<ul>${argumentsList}</ul>` : ''}
+
+        <div class="approval-actions">
+            <button class="btn btn-success" data-approved="true">
+                Approve
+            </button>
+            <button class="btn btn-danger" data-approved="false">
+                Reject
+            </button>
+        </div>
+    `;
+
+    div.querySelectorAll<HTMLButtonElement>('[data-approved]').forEach(button => {
+        button.addEventListener('click', async () => {
+            await resolveApproval(button.dataset.approved === 'true');
+        });
+    });
+
+    chatMessages.appendChild(div);
+    setProcessingControls(false);
+    scrollToBottom();
+}
+
+async function resolveApproval(approved: boolean): Promise<void> {
+    await fetch("/api/chat/ResolveApproval", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            conversationId: currentConversationId.value,
+            approved
+        })
+    });
+
+    await loadConversation(currentConversationId.value);
+    setProcessingControls(false);
 }
 
 btnCancel.addEventListener('click', () => {

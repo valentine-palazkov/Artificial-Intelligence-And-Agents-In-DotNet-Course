@@ -9,6 +9,7 @@ using WebAPI_AI.Services.Chatbots;
 using Microsoft.EntityFrameworkCore;
 using WebAPI_AI.Utilities;
 using System.Text.Json;
+using OpenAI.Chat;
 
 namespace WebAPI_AI.Controllers;
 
@@ -154,15 +155,15 @@ public class ChatController(IChatClientFactory chatClientFactory, ChatOptions ch
         {
             Role = m.Role,
             Text = m.Text
-        }).ToArray();
+        }).ToList();
 
         chatMessagesUI.Add(new ChatMessageUI
         {
-            Role = m.Role,
+            Role = MessageRole.System,
             Text = dto.Approved ? "Action approved by user" : "Action rejected by user"
         });
 
-        await SaveMessages(dto.ConversationId, userId, chatMessagesUI);
+        await SaveMessages(dto.ConversationId, userId, chatMessagesUI.ToArray());
 
         var nextApprovalRequest = await GetPendingApprovalRequest(dto.ConversationId, userId);
 
