@@ -115,6 +115,10 @@ Sensitive operations (sending an email) are wrapped in `ApprovalRequiredAIFuncti
 
 ### 5. RAG with strict grounding
 
+![RAG embedding flow](docs/rag-embedding-flow.png)
+
+*End-to-end flow of the embedding-based RAG implementation (source: `docs/rag-embedding-flow.mmd`).*
+
 `BlazorAI` implements retrieval-augmented generation over internal documents: documents are embedded and stored in an in-memory vector store (`CommunityToolkit.VectorData.InMemory`), and queries retrieve the top-k fragments (`top: 3`, `minScore: 0.6` — explicit precision/recall knobs). The system prompt enforces a strict grounding contract: answer *only* from the retrieved context, reply "I do not have sufficient information…" when the context is silent, and never fall back to the model's general knowledge. This turns hallucination control into a testable property and lays the groundwork for citation-accuracy evaluation. The in-memory store is a prototype choice; a production system would use a real vector database and a chunking pipeline.
 
 ### 6. Model Context Protocol (MCP) server

@@ -1,0 +1,43 @@
+flowchart TD
+    subgraph cfg["Configuration"]
+        A["appsettings.json\nLmSettings: Model, EmbeddingModel,\nEmbeddingEndpoint"] --> B["Program.cs\nDI registrations"]
+    end
+
+    subgraph di["DI registration (Program.cs)"]
+        B --> C["EmbeddingClient\n(model + ApiKeyCredential)"]
+        C --> D{"EmbeddingEndpoint\nset?"}
+        D -- "yes (LM Studio/Ollama)" --> E["Endpoint = EmbeddingEndpoint"]
+        D -- "no" --> F["Endpoint = chat endpoint (Strata)\n-> 501 Not Implemented"]
+        E --> G["AsIEmbeddingGenerator()\nIEmbeddingGenerator in DI"]
+    end
+
+    subgraph idx["Indexing - once (FakeRagService.Initialize)"]
+        G --> H["DocumentsFromMemoryService\n4 HR documents"]
+        H --> I["SplitIntoChucks\nchunks <= 220 chars"]
+        I --> J["GenerateVectorAsync(chunk)\n-> 768-dim vector"]
+        J --> K["VectorDocumentFragment\n{Id, Title, Text, Embedding}"]
+        K --> L[("InMemoryVectorStore\ncollection: documents\ncosine similarity")]
+    end
+
+    subgraph qry["User query"]
+        M["ChatbotRag.SendMessageAsync"] --> N["FindRelevantContext\n(top: 3, minScore: 0.6)"]
+        N --> O["GenerateVectorAsync(prompt)\n-> query vector"]
+        O --> P["SearchAsync(vector, top: 3)\nnearest chunks"]
+        P --> Q{"Score >= 0.6?"}
+        Q -- "no" --> R["discard"]
+        Q -- "yes" --> S["Document/Content fragments"]
+    end
+
+    subgraph ans["Grounded answer"]
+        S --> T{"context empty?"}
+        T -- "yes" --> U["insufficient information reply"]
+        T -- "no" --> V["System message:\nContext recovered from the documents\ninserted before the question"]
+        V --> W["IChatClient.GetStreamingResponseAsync\n(chat model, Strata/qwen4)"]
+        W --> X["Streaming answer,\ngrounded strictly in context"]
+    end
+
+    L -. "vectors live in RAM" .-> P
+
+    style F fill:#ffd9d9
+    style L fill:#d9e8ff
+    style X fill:#d9ffd9
